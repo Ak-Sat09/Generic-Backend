@@ -88,6 +88,30 @@ Other details:
 - **Waits for the backfill.** It skips the run while `sync_state` `backfill` is `RUNNING`.
 - **Schedule.** `email-outreach.reply-sync.enabled` and `cron` are set in `application.yaml` (on, 2 AM). If no Gmail credentials are set, the job logs an error and does nothing.
 
+### Email templates (master list)
+
+`email_templates` (in `email_outreach`) keeps reusable emails: name, subject, body and the PDF to attach. The PDF itself lives in a **private S3 bucket**; the template only stores its bucket, key, file name and size. Every change raises `version`, and a new PDF always gets a new key (`templates/{id}/v{version}-xxxx.pdf`), so older files are never overwritten.
+
+There are two ways to add a PDF:
+
+- **Through the API.** Upload it in the request, and the server stores it in S3.
+- **By hand.** Upload it in the S3 console, then pass its path as `pdfKey`. The server checks that the file exists, is a real PDF (`%PDF-` header) and is at most 10 MB.
+
+All endpoints need the header `X-Admin-Key: <EMAIL_OUTREACH_ADMIN_KEY>`. They are off while the key or bucket is not set.
+
+| Method | Path | Body |
+|---|---|---|
+| POST | `/api/outreach/templates` | multipart: `name`, `subject`, `body`, `pdf` (file) |
+| POST | `/api/outreach/templates` | JSON: `name`, `subject`, `body`, `pdfKey`, optional `fileName` |
+| PUT | `/api/outreach/templates/{id}` | multipart, all optional: `name`, `subject`, `body`, `pdf` or `pdfKey`, `fileName` |
+| GET | `/api/outreach/templates` | list, newest first |
+| GET | `/api/outreach/templates/{id}` | one template |
+| GET | `/api/outreach/templates/{id}/pdf` | a link to the PDF that works for 5 minutes |
+| DELETE | `/api/outreach/templates/{id}` | turn off (nothing is deleted) |
+| POST | `/api/outreach/templates/{id}/activate` | turn back on |
+
+The server reaches S3 with the EC2 instance's IAM role, so no AWS keys are configured anywhere. Locally, the AWS CLI profile or the `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` environment variables are used.
+
 ## Run
 
 ```bash
@@ -120,6 +144,9 @@ The backend listens on `http://localhost:8080` by default. Set `SERVER_PORT`, `S
 | `USER_GOOGLE_CLIENT_ID` | User Service | Google OAuth client id; defaults to `BT_GOOGLE_CLIENT_ID`. Google login is off while empty |
 | `CORS_ALLOWED_ORIGIN_PATTERNS` | All | Frontends allowed to call the APIs, default `http://localhost:*,http://127.0.0.1:*,https://*.vercel.app` |
 | `EMAIL_OUTREACH_GMAIL_USERNAME` / `EMAIL_OUTREACH_GMAIL_APP_PASSWORD` | Email outreach | Gmail used for IMAP. If unset, falls back to `BT_MAIL_USERNAME` / `BT_MAIL_PASSWORD` (the same account) |
+| `EMAIL_OUTREACH_BUCKET` | Email outreach | Private S3 bucket for template PDFs; templates are off while empty |
+| `EMAIL_OUTREACH_BUCKET_REGION` | Email outreach | Bucket region, default `eu-north-1` |
+| `EMAIL_OUTREACH_ADMIN_KEY` | Email outreach | Secret for the `X-Admin-Key` header; template endpoints are off while empty |
 | `EMAIL_OUTREACH_DB` | Email outreach | Database holding `email_contacts` and `sync_state`, default `email_outreach` |
 
 ## Build and tests
