@@ -105,4 +105,11 @@ class UnifiedBackendApplicationTests {
         mvc.perform(post("/api/users/auth/verify-email/send"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void templateAdminIsOffWithoutAnAdminKey() throws Exception {
+        mvc.perform(get("/api/outreach/templates").header("X-Admin-Key", "guess"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.success").value(false));
+    }
 }

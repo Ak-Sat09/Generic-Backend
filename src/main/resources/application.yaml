@@ -162,3 +162,9 @@ email-outreach:
     # every night at 2 AM India time
     cron: "0 0 2 * * *"
     zone: Asia/Kolkata
+  storage:
+    # private S3 bucket for template PDFs; templates are off while empty
+    bucket: ${EMAIL_OUTREACH_BUCKET:}
+    region: ${EMAIL_OUTREACH_BUCKET_REGION:eu-north-1}
+  # secret sent as the X-Admin-Key header to manage templates; the endpoints are off while empty
+  admin-key: ${EMAIL_OUTREACH_ADMIN_KEY:}
