@@ -1,0 +1,21 @@
+Title: Rate Limiting: The Bouncer Your API Needs
+
+Most APIs are built with polite users in mind. A person clicks a button, the app sends a request, the server answers. Then one day a script starts sending the same request hundreds of times a second, and the polite design falls over. Rate limiting is the bouncer at the door that keeps one visitor from taking over the whole room.
+
+The idea is simple: count how often someone does something, and say no once they cross a line. The details decide whether it actually helps.
+
+The first question is what to count. Counting by IP address catches floods from a single machine, but many people can share one address, such as an office or a college network. Counting by user account is fairer once someone is logged in. Counting by the thing being protected, like a phone number receiving login codes, stops abuse that spreads across many addresses. Good systems use a mix: a broad limit per address for everything, plus tighter limits for sensitive actions.
+
+The second question is which actions deserve a tight limit. Anything that costs money or touches security comes first. Sending an SMS costs real money, so a script that requests codes for thousands of numbers can run up a bill overnight. A login form without limits invites password guessing. Creating posts, sending chat messages and filing reports invite spam. Reading public pages usually needs only the broad limit.
+
+The third question is how to count. A fixed window, such as five attempts per hour starting on the hour, is easy but has a weak spot: someone can use five attempts at 10:59 and five more at 11:00. A sliding window or a token bucket smooths this out. With a token bucket, each user has a bucket that refills slowly, and every request takes one token. Short bursts are fine, but a steady flood runs the bucket dry.
+
+When a limit is hit, the answer should be clear. The standard response is HTTP status 429, Too Many Requests, ideally with a Retry-After header saying how long to wait. The app can then show a friendly message such as "Too many tries, please wait 40 seconds" instead of a vague error.
+
+A few practical notes help in real deployments. If your app sits behind a proxy like Nginx, the server sees the proxy's address, not the visitor's, so you must read the forwarded address header, and only trust it from your own proxy. On a single server, counters can live in memory; once you run several servers, they need a shared store such as Redis, or each server will count separately. Keep the numbers in configuration, not code, because the right limits only become clear once real traffic arrives.
+
+Finally, add a safety net for anything that costs money: a hard daily cap. Even if every other limit is set wrong, a cap on SMS per day means a bad night costs a little, not a lot.
+
+Rate limiting is not glamorous, and users never thank you for it. But it is the difference between an API that survives its first unexpected spike and one that does not.
+
+Written with AI assistance.

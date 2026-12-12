@@ -118,7 +118,7 @@ Every push to `main` goes live on its own (`.github/workflows/deploy.yml`):
 
 1. GitHub builds the jar with tests skipped, so Maven never runs on the 1 GB server.
 2. The jar is copied to EC2 over SSH and replaces `target/unified-backend-0.0.1-SNAPSHOT.jar`. The old jar is kept as `~/deploy/app-previous.jar`.
-3. `chronicle-backend` restarts, and the workflow waits up to 2 minutes for `/.well-known/jwks.json` to answer.
+3. `chronicle-backend` restarts, and the workflow waits up to 2 minutes for `/health/live` to answer.
 4. If it doesn't answer, the previous jar is put back and the run fails, so GitHub sends an email.
 
 It can also be started by hand from **Actions → Deploy → Run workflow**. The tests still run separately in `ci.yml`; they don't block a deploy.
@@ -131,7 +131,20 @@ It can also be started by hand from **Actions → Deploy → Run workflow**. The
 
 Without the secrets, the deploy run is skipped with a warning. Server settings stay in the systemd drop-ins in `/etc/systemd/system/chronicle-backend.service.d/`; a deploy only changes the jar.
 
-## Run
+## Health and monitoring
+
+- `GET /health/live` answers `{"status":"UP"}` as soon as the app runs. The deploy check uses it.
+- `GET /health` also pings MongoDB and answers 503 with `"status":"DOWN"` if the database can't be reached.
+- The **Health check** workflow opens `https://chronicle-blogs.duckdns.org/health` at 9 AM, 3 PM and 9 PM India time, trying 3 times. If the site isn't up, the run fails and GitHub emails you.
+
+## Blog publishing
+
+Posts for the blog live in `blog/` as plain text files (see `blog/README.md`):
+
+- **Publish blog posts** runs every morning at 9:15 AM India time. It logs in as the account in `BLOG_EMAIL` / `BLOG_PASSWORD`, posts the oldest file in `blog/queue` to `POST /blogs`, and moves it to `blog/published`. Run it by hand with a count to publish several at once.
+- A broken file is reported and skipped, so it never blocks the queue.
+- Changes under `blog/` don't trigger CI or a deploy.
+
 
 ```bash
 mvn spring-boot:run

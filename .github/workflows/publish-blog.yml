@@ -1,0 +1,57 @@
+name: Publish blog posts
+
+# Every morning, publishes the oldest post waiting in blog/queue to the blog and moves it to blog/published.
+# Run it by hand (Actions > Publish blog posts > Run workflow) to publish several at once.
+on:
+  schedule:
+    - cron: '45 3 * * *' # 9:15 AM India time
+  workflow_dispatch:
+    inputs:
+      count:
+        description: How many posts to publish now
+        default: '1'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-blog
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BLOG_EMAIL: ${{ secrets.BLOG_EMAIL }}
+      BLOG_PASSWORD: ${{ secrets.BLOG_PASSWORD }}
+    steps:
+      - name: Check blog secrets
+        id: secrets
+        run: |
+          if [ -z "$BLOG_EMAIL" ] || [ -z "$BLOG_PASSWORD" ]; then
+            echo "::warning::Publishing skipped: add BLOG_EMAIL and BLOG_PASSWORD in Settings > Secrets and variables > Actions"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ready == 'true'
+
+      - name: Publish
+        if: steps.secrets.outputs.ready == 'true'
+        run: python3 .github/scripts/publish_blog.py --count "${{ github.event.inputs.count || '1' }}"
+
+      - name: Record what was published
+        if: always() && steps.secrets.outputs.ready == 'true'
+        run: |
+          git config user.name "Anmol Mehla"
+          git config user.email "166195625+Ak-Sat09@users.noreply.github.com"
+          git add -A blog
+          if git diff --cached --quiet; then
+            echo "Nothing moved"
+          else
+            git commit -m "Publish blog posts"
+            git push
+          fi

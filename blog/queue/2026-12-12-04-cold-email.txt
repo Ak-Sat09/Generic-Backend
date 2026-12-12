@@ -1,0 +1,23 @@
+Title: How to Write a Cold Email to a Recruiter That Actually Gets Read
+
+Recruiters receive a lot of email. Most of it looks the same: a long greeting, a paragraph about being passionate, a resume attached, and a request for "any opportunity". It is easy to skim past. A short, specific message stands out simply because it respects the reader's time.
+
+Start with the subject line, because it decides whether the email is opened at all. Name the role and one strong fact about you. "Java Backend Developer, 2 years Spring Boot, available in January" says more than "Job application" or "Looking for opportunities". If you are writing about a specific opening, include its title or reference number.
+
+Keep the first two lines about them, not you. Show that this is not a copy sent to a thousand inboxes. Mention the team, a product you have used, or the posting you saw. One honest sentence is enough: "I saw the backend opening on your careers page and have been using your app for expense tracking for a year."
+
+Then give your strongest proof in three or four short lines. Choose results over adjectives. Instead of "hardworking and passionate", write what you built and what it did: "Built a Spring Boot service with OTP login and Redis caching that handles a few thousand requests a day" or "Cut page load time by 40 percent by moving image processing to a background job". Numbers help, but only if they are true and you can explain them in an interview.
+
+Make the next step easy. Ask for one small, clear thing, such as a short call or whether the role is still open. Avoid asking them to "let you know about anything suitable", which hands the work back to them.
+
+Attach your resume as a PDF with a clear file name, like Firstname_Lastname_Resume.pdf, and keep it to one or two pages. If you have a portfolio, GitHub profile or live project, include one link, not five. Make sure the link works and the project's README explains what it does in plain words.
+
+Check the basics before you send. Spell the recruiter's name and the company name correctly. Send from a professional address. Read the email out loud once; if a sentence makes you stumble, shorten it.
+
+Follow up once, politely, after about a week if you hear nothing. A single line is enough: "Just following up on my note below about the backend role. Happy to share more if useful." Then let it go. Sending many follow-ups rarely helps and can hurt.
+
+Finally, send fewer, better emails. Ten messages written for specific teams usually do better than a hundred identical ones. Track who you wrote to and when, so you never email the same person twice by mistake.
+
+A good cold email is short, specific and easy to answer. That alone puts it ahead of most of the inbox.
+
+Written with AI assistance.

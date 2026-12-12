@@ -1,0 +1,21 @@
+Title: Refresh Tokens Explained Without the Jargon
+
+If you have built a login system, you have probably met two words that sound alike and do very different jobs: access tokens and refresh tokens. Here is what each one is for, using an everyday picture instead of acronyms.
+
+Think of a concert. At the entrance you show your ID once, and you get a wristband. For the rest of the night, security only looks at the wristband. Nobody asks for your ID again at every door.
+
+An access token is that wristband. After you log in, the server hands your app a token, and the app shows it with every request. The server checks the token and knows who you are without looking you up again. This is fast, and it is why tokens became popular.
+
+The trouble is that a wristband cannot be taken back easily. Once a token is issued, it keeps working until it expires. If someone copies it, they can use it too. So the safe choice is to make access tokens short-lived, often around fifteen minutes. A stolen token then becomes useless quickly.
+
+But nobody wants to log in every fifteen minutes. This is where the refresh token comes in. Along with the short wristband, the server gives the app a second, longer-lived ticket, say for seven days. It is not used for normal requests. Its only job is to get a new wristband when the old one is about to run out. The app does this quietly in the background, and the user notices nothing.
+
+Because the refresh token is used so rarely, the server can afford to check it carefully every time. It is usually stored in the database, so the server can cancel it. Logging out means deleting it. Logging out on every device means deleting all of a person's refresh tokens. Once they are gone, no new wristbands can be issued, and any wristband already out there dies within minutes.
+
+A good system adds one more trick, called rotation. Every time the app uses a refresh token, the server gives back a brand-new one and retires the old ticket. Normally this is invisible. But if an old, already-used ticket ever shows up again, something is wrong: either the app has a bug, or someone copied the ticket. The safest reaction is to end that whole login and ask the person to sign in again.
+
+Two details make all of this hold up. First, the server should store only a scrambled version of each refresh token, so a leaked database does not leak working tickets. Second, apps open in several browser tabs should take turns refreshing. Otherwise two tabs might use the same ticket at the same moment and accidentally look like a theft.
+
+To sum up: the access token is a short wristband you show everywhere, and the refresh token is a carefully guarded ticket for getting a new wristband. Short wristbands limit the damage of a leak. Guarded tickets give you real logout. Together they let people stay signed in for days while staying safe.
+
+Written with AI assistance.

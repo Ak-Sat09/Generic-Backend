@@ -1,0 +1,21 @@
+Title: Why Your First Backend Should Be a Boring Monolith
+
+Every few months a new architecture diagram goes viral: dozens of services, queues between them, a gateway in front, and arrows everywhere. It looks impressive, and it makes a first project feel small. But for most new products, the best first backend is the least exciting one: a single application, one database, deployed to one place.
+
+A monolith gets a bad name because people picture a tangled mess. That is not what the word means. A monolith is simply one deployable unit. Inside it, the code can be as tidy as you like, with clear modules, separate packages, and strict rules about who may call what. The mess comes from a lack of boundaries, not from the number of servers.
+
+The first reason to start this way is speed. When everything lives in one codebase, a feature that touches users, payments and notifications is one change, one review and one deploy. With separate services, the same feature means coordinating several repositories, versioning the contracts between them, and deploying in the right order. Early on, you change your mind often. You want those changes to be cheap.
+
+The second reason is cost. Five services usually mean five processes, five sets of memory, five things to monitor. A small virtual machine that comfortably runs one Java application starts to struggle with several. For a side project or a young startup, the difference between one small server and a cluster is the difference between a bill you never notice and one you think about every month.
+
+The third reason is debugging. In a single process, a stack trace tells you the whole story. Across services, one user action becomes several network calls, and a failure in the middle can surface as a timeout somewhere far away. Distributed tracing exists to solve that problem, but it is a problem you only have because you split things up.
+
+None of this means services are wrong. They solve real problems: teams that need to deploy independently, parts of a system with very different load, components that must be isolated for security. The trick is to wait until you actually have one of those problems, rather than paying for the solution up front.
+
+You can prepare for that day without splitting anything. Give each part of the application its own package. Let each part own its data, and do not let one module read another module's tables directly. Have modules talk through clear interfaces or in-process events. If you follow those rules, pulling a module out into its own service later is mostly a matter of replacing a method call with a network call.
+
+A useful test: could a new developer explain where a feature lives within a few minutes of opening the code? If yes, your monolith is healthy, however large it grows. If no, more services will not fix it. They will only spread the confusion across more places.
+
+Start boring. Make it clean on the inside. Split it when a real reason shows up, and you will know exactly where to cut.
+
+Written with AI assistance.

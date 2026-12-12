@@ -1,0 +1,19 @@
+Title: Five Habits That Make Code Reviews Kinder and Faster
+
+Code review is one of the few daily rituals that every software team shares. Done well, it catches bugs, spreads knowledge and keeps the codebase consistent. Done badly, it becomes a slow queue of nitpicks that leaves everyone a little annoyed. The difference usually comes down to a handful of habits.
+
+The first habit is keeping changes small. A review of fifty lines gets careful attention; a review of two thousand lines gets a quick scroll and an approval. If a feature is large, split it into steps that each make sense on their own: a data model change, then the service logic, then the user interface. Smaller changes are easier to understand, easier to test and much easier to roll back.
+
+The second habit is explaining the why. The code shows what changed, but not the reason. A good description answers three questions in plain words: what problem this solves, how it solves it, and how it was tested. Adding a screenshot for visual changes, or the exact steps to reproduce a bug fix, saves the reviewer from guessing and saves both of you a round of questions.
+
+The third habit, for reviewers, is separating the important from the optional. Not every comment carries the same weight. A security hole or a bug must be fixed. A naming suggestion might be nice. Marking minor points clearly, for example by starting them with "nit:" or "optional:", lets the author focus on what matters and decide quickly about the rest. Teams that skip this often end up treating every opinion as a blocker.
+
+The fourth habit is writing comments about the code, not the person. "This loop runs once per user, so it could get slow with many users. Could we batch it?" invites a conversation. "Why would you do this?" invites defensiveness. Asking questions when you are unsure is better than assuming a mistake; often the author had a reason you could not see. And when something is done well, saying so costs nothing and makes the next review easier for everyone.
+
+The fifth habit is letting machines handle what machines do best. Formatting, import order, simple style rules and basic tests should run automatically before a human ever looks. Every minute a reviewer spends pointing out a missing space is a minute not spent on logic, design or edge cases. A shared formatter and a continuous integration check remove a whole category of comments.
+
+Two smaller practices round this out. Agree on a reasonable response time, such as within one working day, so changes do not sit idle. And when a discussion goes back and forth more than twice, move it to a short call; five minutes of talking often settles what ten comments could not.
+
+Reviews are a conversation between teammates who want the same thing: software that works and code that is pleasant to change. Small changes, clear descriptions, honest priorities, kind words and good automation make that conversation faster and friendlier.
+
+Written with AI assistance.

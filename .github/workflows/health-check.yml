@@ -1,0 +1,29 @@
+name: Health check
+
+# Opens the live site 3 times a day. If it doesn't answer "UP", the run fails and GitHub emails you.
+on:
+  schedule:
+    - cron: '30 3,9,15 * * *' # 9:00 AM, 3:00 PM and 9:00 PM India time
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check https://chronicle-blogs.duckdns.org/health
+        run: |
+          URL=https://chronicle-blogs.duckdns.org/health
+          for attempt in 1 2 3; do
+            code=$(curl -s -o body.json -w '%{http_code}' --max-time 20 "$URL") || code=000
+            if [ "$code" = "200" ]; then
+              cat body.json; echo
+              echo "Site is up"
+              exit 0
+            fi
+            echo "Attempt $attempt: HTTP $code"
+            cat body.json 2>/dev/null; echo
+            sleep 30
+          done
+          echo "::error::$URL is not healthy after 3 attempts"
+          exit 1
