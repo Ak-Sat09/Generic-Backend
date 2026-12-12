@@ -112,6 +112,25 @@ All endpoints need the header `X-Admin-Key: <EMAIL_OUTREACH_ADMIN_KEY>`. They ar
 
 The server reaches S3 with the EC2 instance's IAM role, so no AWS keys are configured anywhere. Locally, the AWS CLI profile or the `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` environment variables are used.
 
+## Deploy
+
+Every push to `main` goes live on its own (`.github/workflows/deploy.yml`):
+
+1. GitHub builds the jar with tests skipped, so Maven never runs on the 1 GB server.
+2. The jar is copied to EC2 over SSH and replaces `target/unified-backend-0.0.1-SNAPSHOT.jar`. The old jar is kept as `~/deploy/app-previous.jar`.
+3. `chronicle-backend` restarts, and the workflow waits up to 2 minutes for `/.well-known/jwks.json` to answer.
+4. If it doesn't answer, the previous jar is put back and the run fails, so GitHub sends an email.
+
+It can also be started by hand from **Actions → Deploy → Run workflow**. The tests still run separately in `ci.yml`; they don't block a deploy.
+
+**One-time setup:**
+
+- **Deploy key.** On the server, as `ec2-user`: `ssh-keygen -t ed25519 -f ~/.ssh/github_deploy -N ""`, then append `github_deploy.pub` to `~/.ssh/authorized_keys`.
+- **GitHub secrets** (Settings → Secrets and variables → Actions): `EC2_HOST` (`chronicle-blogs.duckdns.org`), `EC2_USER` (`ec2-user`) and `EC2_SSH_KEY` (the private key).
+- **Security group.** Port 22 must accept GitHub's runners (for example `0.0.0.0/0`, key-only login).
+
+Without the secrets, the deploy run is skipped with a warning. Server settings stay in the systemd drop-ins in `/etc/systemd/system/chronicle-backend.service.d/`; a deploy only changes the jar.
+
 ## Run
 
 ```bash

@@ -1,0 +1,103 @@
+name: Deploy
+
+# Every push to main builds the jar on GitHub (tests skipped) and puts it live on EC2.
+# The server only copies the jar and restarts, so it never runs Maven.
+# If the new version doesn't answer, the previous jar is put back.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EC2_HOST: ${{ secrets.EC2_HOST }}
+      EC2_USER: ${{ secrets.EC2_USER }}
+      EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+      JAR: unified-backend-0.0.1-SNAPSHOT.jar
+      APP_DIR: /home/ec2-user/Generic-Backend/target
+
+    steps:
+      - name: Check deploy secrets
+        id: secrets
+        run: |
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_USER" ] || [ -z "$EC2_SSH_KEY" ]; then
+            echo "::warning::Deploy skipped: add EC2_HOST, EC2_USER and EC2_SSH_KEY in Settings > Secrets and variables > Actions"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ready == 'true'
+
+      - uses: actions/setup-java@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Build jar (tests skipped)
+        if: steps.secrets.outputs.ready == 'true'
+        run: mvn -B -q clean package -DskipTests
+
+      - name: Set up SSH
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -T 20 -H "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Copy jar to the server
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          ssh -i ~/.ssh/deploy_key "$EC2_USER@$EC2_HOST" "mkdir -p ~/deploy"
+          scp -i ~/.ssh/deploy_key "target/$JAR" "$EC2_USER@$EC2_HOST:~/deploy/app-new.jar"
+
+      - name: Restart, check health, roll back on failure
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          ssh -i ~/.ssh/deploy_key "$EC2_USER@$EC2_HOST" APP_DIR="$APP_DIR" JAR="$JAR" 'bash -s' <<'REMOTE'
+          set -e
+          mkdir -p "$APP_DIR"
+          LIVE="$APP_DIR/$JAR"
+          if [ -f "$LIVE" ]; then cp "$LIVE" ~/deploy/app-previous.jar; fi
+          mv ~/deploy/app-new.jar "$LIVE"
+          sudo systemctl restart chronicle-backend
+
+          healthy() {
+            for i in $(seq 1 40); do
+              if curl -fs -o /dev/null http://localhost:8080/.well-known/jwks.json; then return 0; fi
+              sleep 3
+            done
+            return 1
+          }
+
+          if healthy; then
+            echo "New version is live"
+            exit 0
+          fi
+
+          echo "New version did not start; last log lines:"
+          sudo journalctl -u chronicle-backend -n 40 --no-pager || true
+          if [ -f ~/deploy/app-previous.jar ]; then
+            echo "Rolling back to the previous jar"
+            cp ~/deploy/app-previous.jar "$LIVE"
+            sudo systemctl restart chronicle-backend
+            healthy && echo "Previous version is back" || echo "Previous version did not start either"
+          fi
+          exit 1
+          REMOTE
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
