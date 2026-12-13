@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -111,5 +112,13 @@ class UnifiedBackendApplicationTests {
         mvc.perform(get("/api/outreach/templates").header("X-Admin-Key", "guess"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @Test
+    void editingAStoryNeedsALogin() throws Exception {
+        mvc.perform(put("/blogs/any-id").contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"x\",\"content\":\"y\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(put("/blogs/any-id").header("Authorization", "Bearer forged").contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"x\",\"content\":\"y\"}"))
+                .andExpect(status().isUnauthorized());
     }
 }

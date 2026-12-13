@@ -37,15 +37,26 @@ public class BlogServiceImpl implements BlogService {
     } 
  
 
-    public Blog update(String id, String title, String content) {
-
+    /**
+     * Only the post's author may change it. Title and content are checked before anything is saved.
+     */
+    @Override
+    public Blog updateAsAuthor(String id, Long userId, String title, String content) {
+        if (title == null || title.isBlank() || title.trim().length() > 200) {
+            throw new BlogEditException(BlogEditException.Reason.INVALID, "Title must be 1 to 200 characters");
+        }
+        if (content == null || content.isBlank() || content.length() > 100_000) {
+            throw new BlogEditException(BlogEditException.Reason.INVALID, "Content must be 1 to 100000 characters");
+        }
         Blog blog = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Not found"));
-
-        blog.setTitle(title);
+                .orElseThrow(() -> new BlogEditException(BlogEditException.Reason.NOT_FOUND, "Story not found"));
+        if (userId == null || !userId.equals(blog.getAuthorId())) {
+            throw new BlogEditException(BlogEditException.Reason.NOT_AUTHOR, "Only the author can edit this story");
+        }
+        blog.setTitle(title.trim());
         blog.setContent(content);
-
-        return repo.save(blog);  
+        blog.setUpdatedAt(java.time.LocalDateTime.now());
+        return repo.save(blog);
     }
 
 

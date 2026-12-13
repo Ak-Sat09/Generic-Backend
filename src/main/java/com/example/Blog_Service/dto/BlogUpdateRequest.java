@@ -12,5 +12,7 @@ public class BlogUpdateRequest {
     private String id;
     private String title;
     private String content;
+    /** Access token of the person editing; the edit is refused without it. */
+    private String token;
 
 }

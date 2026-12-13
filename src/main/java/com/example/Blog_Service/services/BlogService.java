@@ -14,6 +14,6 @@ public interface BlogService {
 
     List<Blog> getAll();
 
-    Blog update(String id, String title, String content);
+    Blog updateAsAuthor(String id, Long userId, String title, String content);
 
 }
