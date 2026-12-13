@@ -131,6 +131,10 @@ It can also be started by hand from **Actions → Deploy → Run workflow**. The
 
 Without the secrets, the deploy run is skipped with a warning. Server settings stay in the systemd drop-ins in `/etc/systemd/system/chronicle-backend.service.d/`; a deploy only changes the jar.
 
+## Blog editing
+
+`PUT /blogs/{id}` (title, content) needs `Authorization: Bearer <token>`, and only the story's author may save (401 without login, 403 for anyone else, 404 if missing). The saved story is pushed to `/topic/blog/{id}` for live readers. The older WebSocket edit (`/app/edit-blog`) follows the same rule: it needs the author's token in the message, or the edit is dropped.
+
 ## Health and monitoring
 
 - `GET /health/live` answers `{"status":"UP"}` as soon as the app runs. The deploy check uses it.
