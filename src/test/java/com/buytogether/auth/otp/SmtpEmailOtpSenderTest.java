@@ -35,6 +35,10 @@ class SmtpEmailOtpSenderTest {
         assertThat(message.getSubject()).contains("482913");
         assertThat(message.getAllRecipients()[0].toString()).isEqualTo("user@example.com");
         assertThat(message.getFrom()[0].toString()).contains("sender@example.com");
+        message.saveChanges();
+        java.io.ByteArrayOutputStream raw = new java.io.ByteArrayOutputStream();
+        message.writeTo(raw);
+        assertThat(raw.toString()).contains("Buy&nbsp;Together").contains("482913");
     }
 
     @Test

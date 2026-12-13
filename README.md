@@ -135,6 +135,13 @@ Without the secrets, the deploy run is skipped with a warning. Server settings s
 
 `PUT /blogs/{id}` (title, content) needs `Authorization: Bearer <token>`, and only the story's author may save (401 without login, 403 for anyone else, 404 if missing). The saved story is pushed to `/topic/blog/{id}` for live readers. The older WebSocket edit (`/app/edit-blog`) follows the same rule: it needs the author's token in the message, or the edit is dropped.
 
+## Email designs
+
+Every email (confirm email, reset password, login code, sharing and edit requests, Buy Together login code)
+uses the HTML designs in `src/main/resources/email-templates/`. Words like `{{name}}` and `{{link}}` are filled in
+by `EmailTemplates`, which HTML-escapes every value. Each email also has a plain-text version.
+To change a design, edit its `.html` file there.
+
 ## Stories list, likes, comments and delete
 
 - `GET /blogs` returns the **most-liked stories first** (equal likes: newest first). Each story has a `likeCount`.

@@ -62,12 +62,7 @@ class SmtpEmailOtpSender implements EmailOtpSender {
     }
 
     private String html(String code) {
-        return """
-                <div style="font-family:Arial,sans-serif;color:#1c232b;max-width:420px">
-                  <p>Your Buy Together login code is</p>
-                  <p style="font-size:28px;font-weight:bold;letter-spacing:6px;margin:12px 0">%s</p>
-                  <p style="color:#5b6670;font-size:13px">It expires in %d minutes. If you did not ask for it, you can ignore this email.</p>
-                </div>
-                """.formatted(code, ttlMinutes);
+        return com.example.userservice.notify.EmailTemplates.render("bt-code",
+                java.util.Map.of("code", code, "minutes", String.valueOf(ttlMinutes)));
     }
 }
