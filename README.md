@@ -135,6 +135,13 @@ Without the secrets, the deploy run is skipped with a warning. Server settings s
 
 `PUT /blogs/{id}` (title, content) needs `Authorization: Bearer <token>`, and only the story's author may save (401 without login, 403 for anyone else, 404 if missing). The saved story is pushed to `/topic/blog/{id}` for live readers. The older WebSocket edit (`/app/edit-blog`) follows the same rule: it needs the author's token in the message, or the edit is dropped.
 
+## Stories list, likes, comments and delete
+
+- `GET /blogs` returns the **most-liked stories first** (equal likes: newest first). Each story has a `likeCount`.
+- `GET /likes/blogs/{id}/count` returns `{ likes, likedByMe, people }`. `people` holds the names of the latest 50 people who liked it, newest first.
+- Comments come with `authorName` (the commenter's account name, or "Reader" if they have none).
+- `DELETE /blogs/{id}` deletes a story with its likes, comments and sharing. Only the author can (204). Not logged in: 401. Someone else: 403.
+
 ## Sharing, private posts and edit requests (like Google Docs)
 
 **Who can read:** `visibility` is `PUBLIC` (default, everyone) or `PRIVATE` (only the author and people added).

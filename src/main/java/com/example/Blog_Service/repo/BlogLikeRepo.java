@@ -11,4 +11,8 @@ public interface BlogLikeRepo extends MongoRepository<BlogLike, String> {
     void deleteByBlogIdAndUserId(String blogId, Long userId);
 
     long countByBlogId(String blogId);
+
+    java.util.List<BlogLike> findTop50ByBlogIdOrderByLikedAtDesc(String blogId);
+
+    void deleteByBlogId(String blogId);
 }

@@ -21,6 +21,7 @@ public class CommentService {
 
     private final BlogRepo blogRepo;
     private final CommentRepository commentRepo;
+    private final UserNames userNames;
 
     public CommentResponse addComment(String blogId, Long userId, CommentRequest request) {
 
@@ -36,7 +37,8 @@ public class CommentService {
 
         Comment savedComment = commentRepo.save(comment);
 
-        return CommentMapper.toResponse(savedComment);
+        return CommentMapper.toResponse(savedComment,
+                UserNames.nameOr(userNames.of(java.util.List.of(userId)), userId));
     }
 
     public Page<CommentResponse> getComments(String blogId, int page, int size) {
@@ -47,8 +49,8 @@ public class CommentService {
 
         Pageable pageable = PageRequest.of(page, size);
 
-        return commentRepo
-                .findByBlogIdOrderByCreatedAtDesc(blogId, pageable)
-                .map(CommentMapper::toResponse);
+        Page<Comment> comments = commentRepo.findByBlogIdOrderByCreatedAtDesc(blogId, pageable);
+        java.util.Map<Long, String> names = userNames.of(comments.map(Comment::getUserId).toList());
+        return comments.map(c -> CommentMapper.toResponse(c, UserNames.nameOr(names, c.getUserId())));
     }
 }

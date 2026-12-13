@@ -179,6 +179,11 @@ public class BlogPermissionService {
         return permissions.findByBlogIdOrderByCreatedAtDesc(blogId).stream().map(p -> view(p, now)).toList();
     }
 
+    /** Used when the story itself is deleted. */
+    public void deleteAllFor(String blogId) {
+        permissions.deleteByBlogId(blogId);
+    }
+
     // ── readers: ask to edit ────────────────────────────────────────────────
 
     public PersonView requestEdit(String blogId, Long userId, String appUrl) {

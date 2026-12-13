@@ -11,4 +11,6 @@ public interface CommentRepository extends MongoRepository<Comment, String> {
     Page<Comment> findByBlogIdOrderByCreatedAtDesc(
             String blogId,
             Pageable pageable);
+
+    void deleteByBlogId(String blogId);
 }

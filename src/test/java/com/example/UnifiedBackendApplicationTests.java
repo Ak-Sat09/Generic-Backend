@@ -127,4 +127,10 @@ class UnifiedBackendApplicationTests {
         mvc.perform(get("/blogs/shared-with-me")).andExpect(status().isUnauthorized());
         mvc.perform(post("/invites/some-token/accept")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void deletingAStoryNeedsALogin() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/blogs/some-id"))
+                .andExpect(status().isUnauthorized());
+    }
 }

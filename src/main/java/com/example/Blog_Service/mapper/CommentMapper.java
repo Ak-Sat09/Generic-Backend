@@ -8,11 +8,12 @@ public final class CommentMapper {
     private CommentMapper() {
     }
 
-    public static CommentResponse toResponse(Comment c) {
+    public static CommentResponse toResponse(Comment c, String authorName) {
         return new CommentResponse(
                 c.getId(),
                 c.getUserId(),
                 c.getText(),
-                c.getCreatedAt());
+                c.getCreatedAt(),
+                authorName);
     }
 }

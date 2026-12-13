@@ -13,4 +13,6 @@ public class CommentResponse {
     private Long userId;
     private String text;
     private LocalDateTime createdAt;
+    /** The commenter's name, or "Reader" if they have none. */
+    private String authorName;
 }

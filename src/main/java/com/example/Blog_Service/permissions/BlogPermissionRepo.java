@@ -15,4 +15,6 @@ public interface BlogPermissionRepo extends MongoRepository<BlogPermission, Stri
     List<BlogPermission> findByBlogIdAndEmailAndStatusIn(String blogId, String email, Collection<BlogPermission.Status> statuses);
 
     List<BlogPermission> findByEmailAndStatus(String email, BlogPermission.Status status);
+
+    void deleteByBlogId(String blogId);
 }

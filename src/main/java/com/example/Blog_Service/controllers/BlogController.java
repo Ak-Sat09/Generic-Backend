@@ -28,6 +28,8 @@ public class BlogController {
     private final JwtUtils jwtUtils;
     private final SimpMessagingTemplate messagingTemplate;
     private final BlogPermissionService permissions;
+    private final com.example.Blog_Service.services.BlogDeleteService deleter;
+    private final com.example.Blog_Service.services.BlogRanking ranking;
 
     /**
      * Publish a story. Optional: visibility (PUBLIC/PRIVATE), editPolicy (ONLY_ME/EDITORS/ANYONE_CAN_REQUEST),
@@ -98,11 +100,28 @@ public class BlogController {
         return ResponseEntity.ok(blog);
     }
 
-    /** Public stories, plus private ones this visitor may read. */
+    /** Deletes the story with its likes, comments and sharing. Only the author can. */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> delete(@PathVariable String id,
+                                    @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+        Long userId = optionalUser(authorizationHeader);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Please log in to delete this story"));
+        }
+        try {
+            deleter.deleteAsOwner(id, userId);
+            return ResponseEntity.noContent().build();
+        } catch (BlogEditException e) {
+            HttpStatus status = e.getReason() == BlogEditException.Reason.NOT_FOUND ? HttpStatus.NOT_FOUND : HttpStatus.FORBIDDEN;
+            return ResponseEntity.status(status).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    /** Public stories, plus private ones this visitor may read, most-liked first (each with likeCount). */
     @GetMapping
     public ResponseEntity<List<Blog>> getAllBlogs(
             @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
-        return ResponseEntity.ok(permissions.visibleTo(service.getAll(), optionalUser(authorizationHeader)));
+        return ResponseEntity.ok(ranking.mostLikedFirst(permissions.visibleTo(service.getAll(), optionalUser(authorizationHeader))));
     }
 
     private Long optionalUser(String authorizationHeader) {
