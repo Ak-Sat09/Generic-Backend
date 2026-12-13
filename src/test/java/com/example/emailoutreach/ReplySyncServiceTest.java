@@ -42,6 +42,7 @@ class ReplySyncServiceTest {
         service = new ReplySyncService(mailbox, store, Clock.fixed(NOW, ZoneOffset.UTC));
         when(mailbox.open()).thenReturn(session);
         when(store.lastSuccessAt()).thenReturn(Optional.empty());
+        when(store.markBounces(any(), any())).thenReturn(new OutreachStore.BounceCounts(0, 0));
         when(store.knownEmails(anyCollection())).thenAnswer(call -> {
             Set<String> asked = Set.copyOf(call.getArgument(0));
             return asked.stream().filter(Set.of("hr@tcs.com", "jobs@infosys.com")::contains)
@@ -128,5 +129,31 @@ class ReplySyncServiceTest {
         ArgumentCaptor<Map<String, Instant>> captor = ArgumentCaptor.forClass(Map.class);
         verify(store).markResponded(captor.capture(), eq(NOW));
         return captor.getValue();
+    }
+
+    @Test
+    void firstRunScansTheWholeMailboxForFailuresOnce() {
+        when(session.receivedSince(any())).thenReturn(List.of());
+        Bounce blocked = new Bounce("mukund.mj@airtel.com", Bounce.Kind.BLOCKED, "550 5.4.1", NOW);
+        when(session.bouncesSince(null)).thenReturn(List.of(blocked));
+        when(store.markBounces(List.of(blocked), NOW)).thenReturn(new OutreachStore.BounceCounts(1, 0));
+
+        assertThat(service.run().newlyFailed()).isEqualTo(1);
+
+        verify(session).bouncesSince(null);
+        verify(store).recordBounceScan(NOW, true, 1, new OutreachStore.BounceCounts(1, 0));
+    }
+
+    @Test
+    void laterRunsOnlyReadNewFailures() {
+        Instant lastSuccess = NOW.minus(Duration.ofDays(1));
+        when(store.lastSuccessAt()).thenReturn(Optional.of(lastSuccess));
+        when(store.bounceScanDone()).thenReturn(true);
+        when(session.receivedSince(any())).thenReturn(List.of());
+
+        service.run();
+
+        verify(session).bouncesSince(lastSuccess.minus(Duration.ofDays(1)));
+        verify(store).recordBounceScan(NOW, false, 0, new OutreachStore.BounceCounts(0, 0));
     }
 }

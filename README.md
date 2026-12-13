@@ -76,13 +76,25 @@ Tracks replies to job-application emails. The contact list (`email_contacts`) wa
 
 **What the job does, every night at 2 AM (Asia/Kolkata):**
 
-1. Connects to Gmail over IMAP, read-only and headers only. Mail bodies and attachments are never downloaded, and nothing in the mailbox changes.
+1. Connects to Gmail over IMAP, read-only. Normal mail is read by headers only (failure reports are the one exception, see below), and nothing in the mailbox changes.
 2. Reads **All Mail** and **Bin** from the last successful run (the last 24 hours on the first run). All Mail includes the inbox and archived mail. Folders are found by their IMAP special-use flag, so a Gmail account in any language works ("Bin" or "Trash").
 3. Ignores your own mail, bounces (`mailer-daemon`, `no-reply`) and automatic replies (out-of-office, detected through `Auto-Submitted`, `X-Autoreply` and `Precedence` headers, plus common subjects).
 4. A reply from a known contact marks them `RESPONDED`, with `respondedAt` set to the first reply. If someone else at the company answers (for example, you wrote to `hr@tcs.com` and `priya@tcs.com` replied), the `In-Reply-To` header leads back to your original mail, and the person you wrote to is marked.
 5. Saves the result in `sync_state` (`_id: "reply-sync"`: `lastSuccessAt`, `lastScanned`, `lastMarked`, `lastError`). If a night is missed, the next run starts from the last success, so nothing is skipped.
 
 Other details:
+
+**Failed emails (bounces).** The same nightly job also reads "Mail Delivery Subsystem" reports:
+
+- **One time:** the first run after this update scans the **whole mailbox** for failure reports, then saves `allTimeDoneAt` in `sync_state` `bounce-scan` so it never repeats. After that, each night reads only new reports.
+- **Who failed:** from the `X-Failed-Recipients` header, else the report's delivery-status part, else its text. The attached copy of our own mail is ignored.
+- **Permanent failures** set the contact's `status` to `FAILED` with `failReason`, `failCode` and `failedAt`:
+  - `NOT_FOUND`: the address doesn't exist (`550 5.1.1`).
+  - `BLOCKED`: their server refused our mail, either a spam filter or only internal mail allowed (`550 5.4.1`, `5.7.x`).
+  - `FAILED`: any other permanent failure (`5.x.x`).
+- **Temporary problems** (`MAILBOX_FULL`, or `TEMPORARY` for delays and `4.x.x`) only save `lastDeliveryProblem`. The status stays the same so the contact can be tried again.
+- A contact that already `RESPONDED` is never changed. If someone who FAILED later replies, they become `RESPONDED`.
+- Only failure reports have their text read. All other mail is still read by headers only.
 
 - **Data.** It uses its own database (`email_outreach`, the same Atlas cluster), not `coupon_voucher`. It never creates contacts, and it never changes a contact that is already `RESPONDED`.
 - **Waits for the backfill.** It skips the run while `sync_state` `backfill` is `RUNNING`.

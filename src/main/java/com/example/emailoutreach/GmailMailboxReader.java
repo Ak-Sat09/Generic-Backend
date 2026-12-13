@@ -1,5 +1,11 @@
 package com.example.emailoutreach;
 
+import jakarta.mail.search.AndTerm;
+import jakarta.mail.search.FromStringTerm;
+import jakarta.mail.search.OrTerm;
+import jakarta.mail.search.SearchTerm;
+import jakarta.mail.search.SubjectTerm;
+
 import jakarta.mail.Address;
 import jakarta.mail.FetchProfile;
 import jakarta.mail.Folder;
@@ -25,7 +31,7 @@ import java.util.Properties;
 import java.util.Set;
 
 /**
- * Gmail over IMAP, read only and headers only. Folders are found by their special-use flag
+ * Gmail over IMAP, read only. Normal mail is read by headers only; only delivery-failure reports have their text read. Folders are found by their special-use flag
  * (\All, \Trash), so it works whatever language the Gmail account uses ("Bin" or "Trash").
  */
 @Component
@@ -137,6 +143,58 @@ class GmailMailboxReader implements MailboxReader {
                 return mails;
             } catch (MessagingException e) {
                 throw new MailboxException("Could not read folder " + folder.getFullName(), e);
+            }
+        }
+
+        @Override
+        public List<Bounce> bouncesSince(Instant since) {
+            List<Bounce> bounces = new ArrayList<>(bounces(allMail, since));
+            if (bin != null) {
+                try {
+                    bin.open(Folder.READ_ONLY);
+                    bounces.addAll(bounces(bin, since));
+                } catch (MessagingException e) {
+                    throw new MailboxException("Could not open the Bin folder", e);
+                } finally {
+                    closeQuietly(bin);
+                }
+            }
+            return bounces;
+        }
+
+        /** Searches on the server for mail from the delivery system, then reads only those reports. */
+        private List<Bounce> bounces(Folder folder, Instant since) {
+            try {
+                SearchTerm fromServer = new OrTerm(new SearchTerm[]{
+                        new FromStringTerm("mailer-daemon"), new FromStringTerm("postmaster"),
+                        new SubjectTerm("Delivery Status Notification"), new SubjectTerm("Undeliverable")});
+                SearchTerm term = since == null ? fromServer
+                        : new AndTerm(new ReceivedDateTerm(ComparisonTerm.GE, Date.from(since)), fromServer);
+                Message[] found = folder.search(term);
+                FetchProfile profile = new FetchProfile();
+                profile.add(FetchProfile.Item.ENVELOPE);
+                profile.add("X-Failed-Recipients");
+                folder.fetch(found, profile);
+
+                List<Bounce> bounces = new ArrayList<>();
+                for (Message message : found) {
+                    String from = firstAddress(message.getFrom());
+                    String subject = message.getSubject();
+                    if (!BounceParser.isDeliveryReport(from, subject)) {
+                        continue;
+                    }
+                    Date received = message.getReceivedDate();
+                    try {
+                        bounces.addAll(BounceParser.parse(header(message, "X-Failed-Recipients"), subject,
+                                ReportText.of(message), received == null ? Instant.now() : received.toInstant(), ownAddress));
+                    } catch (MessagingException | java.io.IOException | RuntimeException e) {
+                        log.warn("Could not read a delivery report: {}", e.getMessage());
+                    }
+                }
+                log.info("Read {} delivery reports in '{}', {} failed addresses", found.length, folder.getFullName(), bounces.size());
+                return bounces;
+            } catch (MessagingException e) {
+                throw new MailboxException("Could not search folder " + folder.getFullName(), e);
             }
         }
 

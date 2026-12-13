@@ -16,6 +16,12 @@ public interface MailboxReader {
         /** Mail received on or after {@code since} in All Mail and Bin, excluding mail we sent. */
         List<IncomingMail> receivedSince(Instant since);
 
+        /**
+         * Failed-delivery reports ("Mail Delivery Subsystem") received on or after {@code since},
+         * or in the whole mailbox when {@code since} is null.
+         */
+        List<Bounce> bouncesSince(Instant since);
+
         /** To and Cc addresses of the message with this Message-ID, or empty if it can't be found. */
         Set<String> recipientsOf(String messageId);
 

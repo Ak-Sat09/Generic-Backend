@@ -15,7 +15,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Marks contacts RESPONDED when a real reply from them shows up in Gmail.
+ * Marks contacts RESPONDED when a real reply from them shows up in Gmail, and FAILED when a
+ * "Mail Delivery Subsystem" report says our mail to them was not delivered. The first run scans the
+ * whole mailbox for failure reports once; after that only new ones are read.
  * Starts from the last successful run, so a missed night is caught up on the next one.
  */
 @Service
@@ -71,10 +73,18 @@ public class ReplySyncService {
             }
 
             int marked = store.markResponded(firstReply, now);
+
+            boolean allTime = !store.bounceScanDone();
+            List<Bounce> bounces = session.bouncesSince(allTime ? null : since);
+            OutreachStore.BounceCounts counts = store.markBounces(bounces, now);
+            store.recordBounceScan(now, allTime, bounces.size(), counts);
+
             store.recordSuccess(now, mails.size(), marked);
-            log.info("Reply sync done: since={}, scanned={}, automatic or system={}, replies matched={}, newly responded={}",
-                    since, mails.size(), mails.size() - replies.size(), firstReply.size(), marked);
-            return new Result(mails.size(), firstReply.size(), marked);
+            log.info("Reply sync done: since={}, scanned={}, automatic or system={}, replies matched={}, newly responded={}, "
+                            + "failure reports={} ({}), newly failed={}, temporary problems={}",
+                    since, mails.size(), mails.size() - replies.size(), firstReply.size(), marked,
+                    bounces.size(), allTime ? "whole mailbox, one time" : "since last run", counts.failed(), counts.temporary());
+            return new Result(mails.size(), firstReply.size(), marked, counts.failed());
         } catch (RuntimeException e) {
             log.error("Reply sync failed: {}", e.getMessage(), e);
             store.recordFailure(now, e.getMessage());
@@ -86,7 +96,7 @@ public class ReplySyncService {
         return a.isBefore(b) ? a : b;
     }
 
-    public record Result(int scanned, int matched, int newlyResponded) {
-        static final Result SKIPPED = new Result(0, 0, 0);
+    public record Result(int scanned, int matched, int newlyResponded, int newlyFailed) {
+        static final Result SKIPPED = new Result(0, 0, 0, 0);
     }
 }
