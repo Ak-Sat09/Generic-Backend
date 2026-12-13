@@ -20,8 +20,11 @@ public class ShareController {
     public ResponseEntity<BlogPublicResponse> shareBlog(@PathVariable String blogId) {
 
         Blog blog = blogService.getById(blogId);
+        if (Blog.isPrivate(blog)) {
+            return ResponseEntity.notFound().build();
+        }
 
-        String shareUrl = "http://localhost:3000/blogs/" + blogId;
+        String shareUrl = "https://chronicle09.vercel.app/blogs/" + blogId;
 
         BlogPublicResponse response = new BlogPublicResponse(
                 blog.getId(),

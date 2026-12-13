@@ -73,6 +73,36 @@ class SmtpAccountMailer implements AccountMailer {
                         + note("The invite works for 7 days. To accept, log in or register with this email address."));
     }
 
+    @Override
+    public void sendAccessGranted(String to, String authorName, String storyTitle, String role, String link) {
+        String who = StringUtils.hasText(authorName) ? authorName : "Someone";
+        send(to, who + " shared \"" + storyTitle + "\" with you",
+                who + " gave you access to " + role + " the story \"" + storyTitle + "\" on Chronicle.\n\nOpen it here:\n" + link
+                        + "\n\nLog in or register with this email address to use it.",
+                paragraph(HtmlUtils.htmlEscape(who) + " gave you access to " + role + " the story <strong>" + HtmlUtils.htmlEscape(storyTitle) + "</strong> on Chronicle.")
+                        + button(link, "Open the story")
+                        + note("Log in or register with this email address to use it."));
+    }
+
+    @Override
+    public void sendEditRequest(String to, String requesterName, String requesterEmail, String storyTitle, String link) {
+        String who = (StringUtils.hasText(requesterName) ? requesterName : "A reader") + " (" + requesterEmail + ")";
+        send(to, "Request to edit \"" + storyTitle + "\"",
+                who + " asked to edit your story \"" + storyTitle + "\".\n\nApprove or decline here:\n" + link,
+                paragraph(HtmlUtils.htmlEscape(who) + " asked to edit your story <strong>" + HtmlUtils.htmlEscape(storyTitle) + "</strong>.")
+                        + button(link, "Approve or decline")
+                        + note("Nothing changes until you approve. You can remove their access any time from Share editing."));
+    }
+
+    @Override
+    public void sendEditRequestAnswered(String to, String storyTitle, boolean approved, String link) {
+        String result = approved ? "approved. You can edit it now." : "declined.";
+        send(to, "Your request to edit \"" + storyTitle + "\" was " + (approved ? "approved" : "declined"),
+                "Your request to edit \"" + storyTitle + "\" was " + result + "\n\n" + link,
+                paragraph("Your request to edit <strong>" + HtmlUtils.htmlEscape(storyTitle) + "</strong> was " + result)
+                        + button(link, "Open the story"));
+    }
+
     private void send(String to, String subject, String text, String htmlBody) {
         try {
             MimeMessage message = mailSender.createMimeMessage();

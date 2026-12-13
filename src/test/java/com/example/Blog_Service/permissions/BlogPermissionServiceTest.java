@@ -1,6 +1,7 @@
 package com.example.Blog_Service.permissions;
 
 import com.example.Blog_Service.entity.Blog;
+import com.example.Blog_Service.permissions.BlogPermission.Role;
 import com.example.Blog_Service.permissions.BlogPermission.Status;
 import com.example.Blog_Service.repo.BlogRepo;
 import com.example.userservice.account.AccountLinkService;
@@ -32,6 +33,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class BlogPermissionServiceTest {
@@ -58,6 +60,7 @@ class BlogPermissionServiceTest {
         blog.setAuthorId(OWNER);
         when(blogs.findById("b1")).thenReturn(Optional.of(blog));
         when(blogs.findAllById(any())).thenReturn(List.of(blog));
+        when(blogs.save(any(Blog.class))).thenAnswer(call -> call.getArgument(0));
         user(OWNER, "Anmol", "anmol@example.com");
         user(PRIYA, "Priya", "priya@example.com");
         user(STRANGER, "Sam", "sam@example.com");
@@ -65,107 +68,190 @@ class BlogPermissionServiceTest {
     }
 
     @Test
-    void acceptedInviteLetsThatPersonEdit() {
-        String token = inviteAndGetToken("Priya@Example.com");
-        assertThat(service.canEdit(blog, PRIYA)).isFalse();
-
-        assertThat(service.invitation(token).status()).isEqualTo("PENDING");
-        service.accept(token, PRIYA);
+    void addedEditorCanEditStraightAwayWithoutAccepting() {
+        service.grant("b1", OWNER, "Priya@Example.com", Role.EDITOR, "https://chronicle09.vercel.app");
 
         assertThat(service.canEdit(blog, PRIYA)).isTrue();
         assertThat(service.canEdit(blog, STRANGER)).isFalse();
-        assertThat(service.sharedWith(PRIYA)).extracting("title").containsExactly("Learn OS - Part 3");
-        assertThat(service.people("b1", OWNER)).extracting("status").containsExactly("ACCEPTED");
+        verify(mailer).sendAccessGranted("priya@example.com", "Anmol", "Learn OS - Part 3", "edit", "https://chronicle09.vercel.app/blogs/b1");
+        assertThat(service.sharedWith(PRIYA)).extracting("role").containsExactly("EDITOR");
     }
 
     @Test
-    void aForwardedLinkDoesNotWorkForAnotherAccount() {
-        String token = inviteAndGetToken("priya@example.com");
+    void accessFollowsTheEmailSoPeopleCanRegisterLater() {
+        service.grant("b1", OWNER, "newperson@example.com", Role.EDITOR, null);
+        assertThat(rows.get(0).getUserId()).isNull();
 
-        assertStatus(() -> service.accept(token, STRANGER), HttpStatus.FORBIDDEN);
-        assertThat(service.canEdit(blog, STRANGER)).isFalse();
-        assertThat(service.invitation(token).status()).isEqualTo("PENDING");
+        user(55L, "New", "newperson@example.com");
+        assertThat(service.canEdit(blog, 55L)).isTrue();
     }
 
     @Test
-    void declineIsFinalAndTheOwnerSeesIt() {
-        String token = inviteAndGetToken("priya@example.com");
+    void viewerCanReadPrivatePostButNotEdit() {
+        blog.setVisibility(Blog.Visibility.PRIVATE);
+        assertThat(service.canView(blog, PRIYA)).isFalse();
+        assertThat(service.canView(blog, null)).isFalse();
+        assertThat(service.canView(blog, OWNER)).isTrue();
 
-        service.decline(token);
+        service.grant("b1", OWNER, "priya@example.com", Role.VIEWER, null);
 
+        assertThat(service.canView(blog, PRIYA)).isTrue();
+        assertThat(service.canEdit(blog, PRIYA)).isFalse();
+        assertThat(service.canView(blog, STRANGER)).isFalse();
+        assertStatus(() -> service.access("b1", STRANGER), HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void privatePostsAreHiddenFromTheListForOthers() {
+        Blog open = new Blog();
+        open.setId("b2");
+        open.setAuthorId(OWNER);
+        blog.setVisibility(Blog.Visibility.PRIVATE);
+
+        assertThat(service.visibleTo(List.of(blog, open), null)).containsExactly(open);
+        assertThat(service.visibleTo(List.of(blog, open), OWNER)).containsExactly(blog, open);
+        service.grant("b1", OWNER, "priya@example.com", Role.VIEWER, null);
+        assertThat(service.visibleTo(List.of(blog, open), PRIYA)).containsExactly(blog, open);
+        assertThat(service.visibleTo(List.of(blog, open), STRANGER)).containsExactly(open);
+    }
+
+    @Test
+    void onlyMeBlocksEvenAddedEditors() {
+        service.grant("b1", OWNER, "priya@example.com", Role.EDITOR, null);
+        service.updateSettings("b1", OWNER, null, Blog.EditPolicy.ONLY_ME);
+
+        assertThat(service.canEdit(blog, PRIYA)).isFalse();
+        assertThat(service.canEdit(blog, OWNER)).isTrue();
+        assertStatus(() -> service.requestEdit("b1", STRANGER, null), HttpStatus.FORBIDDEN);
+        assertStatus(() -> service.updateSettings("b1", PRIYA, Blog.Visibility.PRIVATE, null), HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void requestToEditEmailsTheOwnerWhoApproves() {
+        assertThat(service.access("b1", PRIYA).canRequest()).isTrue();
+
+        service.requestEdit("b1", PRIYA, "https://chronicle09.vercel.app");
+        String token = ownerLinkToken();
+
+        assertThat(service.canEdit(blog, PRIYA)).isFalse();
+        assertThat(service.access("b1", PRIYA).requested()).isTrue();
+        assertStatus(() -> service.requestEdit("b1", PRIYA, null), HttpStatus.CONFLICT);
+
+        assertStatus(() -> service.request(token, STRANGER), HttpStatus.FORBIDDEN);
+        assertStatus(() -> service.answerByToken(token, PRIYA, true, null), HttpStatus.FORBIDDEN);
+        assertThat(service.request(token, OWNER).requesterEmail()).isEqualTo("priya@example.com");
+
+        service.answerByToken(token, OWNER, true, null);
+
+        assertThat(service.canEdit(blog, PRIYA)).isTrue();
+        verify(mailer).sendEditRequestAnswered(eq("priya@example.com"), eq("Learn OS - Part 3"), eq(true), anyString());
+        assertStatus(() -> service.answerByToken(token, OWNER, false, null), HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void declinedRequestGivesNoAccessAndTheOwnerCanAnswerFromTheDialog() {
+        service.requestEdit("b1", PRIYA, null);
+        String id = rows.get(0).getId();
+
+        service.answerById("b1", id, OWNER, false, null);
+
+        assertThat(service.canEdit(blog, PRIYA)).isFalse();
         assertThat(service.people("b1", OWNER)).extracting("status").containsExactly("DECLINED");
-        assertStatus(() -> service.accept(token, PRIYA), HttpStatus.NOT_FOUND);
+        assertStatus(() -> service.answerById("b1", id, OWNER, true, null), HttpStatus.CONFLICT);
     }
 
     @Test
-    void invitesExpireAfterSevenDays() {
-        String token = inviteAndGetToken("priya@example.com");
-        clock.now = clock.now.plus(Duration.ofDays(8));
+    void cannotRequestAPrivatePostYouCannotSee() {
+        blog.setVisibility(Blog.Visibility.PRIVATE);
+        assertStatus(() -> service.requestEdit("b1", STRANGER, null), HttpStatus.NOT_FOUND);
+    }
 
-        assertThat(service.invitation(token).status()).isEqualTo("EXPIRED");
-        assertStatus(() -> service.accept(token, PRIYA), HttpStatus.GONE);
+    @Test
+    void approvingAViewerRequestReplacesViewerWithEditor() {
+        service.grant("b1", OWNER, "priya@example.com", Role.VIEWER, null);
+        service.requestEdit("b1", PRIYA, null);
+        String requestId = rows.get(1).getId();
+
+        service.answerById("b1", requestId, OWNER, true, null);
+
+        assertThat(service.canEdit(blog, PRIYA)).isTrue();
+        assertThat(rows.stream().filter(p -> p.getStatus() == Status.ACCEPTED)).hasSize(1);
     }
 
     @Test
     void removingAccessTakesEffectImmediately() {
-        String token = inviteAndGetToken("priya@example.com");
-        service.accept(token, PRIYA);
-        String id = rows.get(0).getId();
+        service.grant("b1", OWNER, "priya@example.com", Role.EDITOR, null);
 
-        service.revoke("b1", OWNER, id);
+        service.revoke("b1", OWNER, rows.get(0).getId());
 
         assertThat(service.canEdit(blog, PRIYA)).isFalse();
     }
 
     @Test
-    void onlyTheOwnerManagesPeople() {
-        assertStatus(() -> service.invite("b1", STRANGER, "x@example.com", null), HttpStatus.FORBIDDEN);
-        assertStatus(() -> service.people("b1", PRIYA), HttpStatus.FORBIDDEN);
-        assertStatus(() -> service.invite("b1", OWNER, "anmol@example.com", null), HttpStatus.BAD_REQUEST);
-        assertStatus(() -> service.invite("b1", OWNER, "not-an-email", null), HttpStatus.BAD_REQUEST);
-    }
-
-    @Test
-    void cannotInviteSomeoneWhoAlreadyHasAccess() {
-        service.accept(inviteAndGetToken("priya@example.com"), PRIYA);
-
-        assertStatus(() -> service.invite("b1", OWNER, "priya@example.com", null), HttpStatus.CONFLICT);
-    }
-
-    @Test
-    void invitingAgainReplacesTheOldLink() {
-        String first = inviteAndGetToken("priya@example.com");
-        String second = inviteAndGetToken("priya@example.com");
+    void addingAgainChangesTheRoleInsteadOfDuplicating() {
+        service.grant("b1", OWNER, "priya@example.com", Role.VIEWER, null);
+        service.grant("b1", OWNER, "priya@example.com", Role.EDITOR, null);
 
         assertThat(rows).hasSize(1);
-        assertStatus(() -> service.accept(first, PRIYA), HttpStatus.NOT_FOUND);
-        service.accept(second, PRIYA);
         assertThat(service.canEdit(blog, PRIYA)).isTrue();
     }
 
     @Test
-    void dailyInviteLimit() {
-        for (int i = 0; i < BlogPermissionService.DAILY_INVITES_PER_OWNER; i++) {
-            service.invite("b1", OWNER, "person" + i + "@example.com", null);
-        }
+    void listsOnCreateGiveAccessAndSkipTheOwner() {
+        service.grantOnCreate(blog, List.of("priya@example.com", "anmol@example.com"), List.of("sam@example.com", "priya@example.com"), null);
 
-        assertStatus(() -> service.invite("b1", OWNER, "one-more@example.com", null), HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(service.canEdit(blog, PRIYA)).isTrue();
+        assertThat(service.canEdit(blog, STRANGER)).isFalse();
+        blog.setVisibility(Blog.Visibility.PRIVATE);
+        assertThat(service.canView(blog, STRANGER)).isTrue();
+        assertThat(rows).hasSize(2);
+    }
+
+    @Test
+    void badEmailInTheListIsRejected() {
+        assertStatus(() -> service.checkEmails(List.of("ok@example.com", "not-an-email")), HttpStatus.BAD_REQUEST);
+        assertThat(service.checkEmails(null)).isEmpty();
+    }
+
+    @Test
+    void onlyTheOwnerManagesPeople() {
+        assertStatus(() -> service.grant("b1", STRANGER, "x@example.com", Role.EDITOR, null), HttpStatus.FORBIDDEN);
+        assertStatus(() -> service.people("b1", PRIYA), HttpStatus.FORBIDDEN);
+        assertStatus(() -> service.grant("b1", OWNER, "anmol@example.com", Role.EDITOR, null), HttpStatus.BAD_REQUEST);
+        assertStatus(() -> service.grant("b1", OWNER, "not-an-email", Role.EDITOR, null), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void oldPendingInvitesCanStillBeAccepted() {
+        BlogPermission old = new BlogPermission();
+        old.setBlogId("b1");
+        old.setEmail("priya@example.com");
+        old.setRole(Role.EDITOR);
+        old.setStatus(Status.PENDING);
+        old.setInvitedBy(OWNER);
+        old.setTokenHash(com.example.userservice.common.SecureTokens.sha256("old-token"));
+        old.setCreatedAt(clock.now);
+        old.setExpiresAt(clock.now.plus(Duration.ofDays(7)));
+        permissions.save(old);
+
+        assertStatus(() -> service.accept("old-token", STRANGER), HttpStatus.FORBIDDEN);
+        service.accept("old-token", PRIYA);
+        assertThat(service.canEdit(blog, PRIYA)).isTrue();
     }
 
     @Test
     void ownerAlwaysEditsAndAccessReportsIt() {
         assertThat(service.canEdit(blog, OWNER)).isTrue();
-        assertThat(service.access("b1", OWNER)).isEqualTo(new BlogPermissionService.Access(true, true));
-        assertThat(service.access("b1", null)).isEqualTo(new BlogPermissionService.Access(false, false));
+        assertThat(service.access("b1", OWNER).owner()).isTrue();
+        assertThat(service.access("b1", null).canEdit()).isFalse();
+        assertThat(service.access("b1", null).canRequest()).isTrue();
         assertThat(BlogPermissionService.maskEmail("priya@example.com")).isEqualTo("pr***@example.com");
     }
 
-    private String inviteAndGetToken(String email) {
-        org.mockito.Mockito.clearInvocations(mailer);
-        service.invite("b1", OWNER, email, "https://chronicle09.vercel.app");
+    private String ownerLinkToken() {
         ArgumentCaptor<String> link = ArgumentCaptor.forClass(String.class);
-        org.mockito.Mockito.verify(mailer).sendEditInvite(eq(email.trim().toLowerCase()), eq("Anmol"), eq("Learn OS - Part 3"), link.capture());
-        assertThat(link.getValue()).startsWith("https://chronicle09.vercel.app/invites/");
+        verify(mailer).sendEditRequest(eq("anmol@example.com"), eq("Priya"), eq("priya@example.com"), eq("Learn OS - Part 3"), link.capture());
+        assertThat(link.getValue()).startsWith("https://chronicle09.vercel.app/requests/");
         return link.getValue().substring(link.getValue().lastIndexOf('/') + 1);
     }
 
@@ -194,11 +280,9 @@ class BlogPermissionServiceTest {
                     case "findByTokenHash" -> rows.stream().filter(p -> Objects.equals(p.getTokenHash(), args[0])).findFirst();
                     case "findByBlogIdOrderByCreatedAtDesc" -> rows.stream().filter(p -> p.getBlogId().equals(args[0]))
                             .sorted(Comparator.comparing(BlogPermission::getCreatedAt).reversed()).toList();
-                    case "findFirstByBlogIdAndEmailAndStatusIn" -> rows.stream().filter(p -> p.getBlogId().equals(args[0])
-                            && p.getEmail().equals(args[1]) && ((Collection<Status>) args[2]).contains(p.getStatus())).findFirst();
-                    case "existsByBlogIdAndUserIdAndStatus" -> rows.stream().anyMatch(p -> p.getBlogId().equals(args[0])
-                            && Objects.equals(p.getUserId(), args[1]) && p.getStatus() == args[2]);
-                    case "findByUserIdAndStatus" -> rows.stream().filter(p -> Objects.equals(p.getUserId(), args[0]) && p.getStatus() == args[1]).toList();
+                    case "findByBlogIdAndEmailAndStatusIn" -> rows.stream().filter(p -> p.getBlogId().equals(args[0])
+                            && p.getEmail().equals(args[1]) && ((Collection<Status>) args[2]).contains(p.getStatus())).toList();
+                    case "findByEmailAndStatus" -> rows.stream().filter(p -> p.getEmail().equals(args[0]) && p.getStatus() == args[1]).toList();
                     case "toString" -> "fakeRepo";
                     default -> throw new UnsupportedOperationException(method.getName());
                 });

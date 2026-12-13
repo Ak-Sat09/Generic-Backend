@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.*;
 import com.example.Blog_Service.config.JwtUtils;
 import com.example.Blog_Service.dto.CreateBlogRequest;
 import com.example.Blog_Service.entity.Blog;
+import com.example.Blog_Service.permissions.BlogPermissionService;
+import com.example.Blog_Service.permissions.PermissionException;
 import com.example.Blog_Service.services.BlogEditException;
 import com.example.Blog_Service.services.BlogServiceImpl;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -25,9 +27,14 @@ public class BlogController {
     private final BlogServiceImpl service;
     private final JwtUtils jwtUtils;
     private final SimpMessagingTemplate messagingTemplate;
+    private final BlogPermissionService permissions;
 
+    /**
+     * Publish a story. Optional: visibility (PUBLIC/PRIVATE), editPolicy (ONLY_ME/EDITORS/ANYONE_CAN_REQUEST),
+     * editors and viewers (lists of emails that get access straight away), appUrl.
+     */
     @PostMapping
-    public ResponseEntity<Blog> create(
+    public ResponseEntity<?> create(
             @Valid @RequestBody CreateBlogRequest request,
             @RequestHeader("Authorization") String authorizationHeader) {
 
@@ -36,7 +43,15 @@ public class BlogController {
         }
 
         Long userId = jwtUtils.getUserIdFromToken(authorizationHeader.substring(7).trim());
+        try {
+            // check every email before saving anything, so a typo doesn't leave a half-shared post
+            permissions.checkEmails(request.getEditors());
+            permissions.checkEmails(request.getViewers());
+        } catch (PermissionException e) {
+            return ResponseEntity.status(e.getStatus()).body(Map.of("message", e.getMessage()));
+        }
         Blog blog = service.create(request, userId);
+        permissions.grantOnCreate(blog, request.getEditors(), request.getViewers(), request.getAppUrl());
         return ResponseEntity.ok(blog);
     }
 
@@ -72,15 +87,27 @@ public class BlogController {
     public record UpdateBlogRequest(String title, String content) {
     }
 
+    /** A private story answers 404 to anyone who was not given access, so its existence is not revealed. */
     @GetMapping("/{id}")
-    public ResponseEntity<Blog> getBlogById(@PathVariable String id) {
-        Blog blog = service.getById(id);
+    public ResponseEntity<?> getBlogById(@PathVariable String id,
+                                         @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+        Blog blog = service.findById(id).orElse(null);
+        if (blog == null || !permissions.canView(blog, optionalUser(authorizationHeader))) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Story not found"));
+        }
         return ResponseEntity.ok(blog);
     }
 
+    /** Public stories, plus private ones this visitor may read. */
     @GetMapping
-    public ResponseEntity<List<Blog>> getAllBlogs() {
-        return ResponseEntity.ok(service.getAll());
+    public ResponseEntity<List<Blog>> getAllBlogs(
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+        return ResponseEntity.ok(permissions.visibleTo(service.getAll(), optionalUser(authorizationHeader)));
+    }
+
+    private Long optionalUser(String authorizationHeader) {
+        return authorizationHeader != null && jwtUtils.validateToken(authorizationHeader)
+                ? jwtUtils.getUserIdFromToken(authorizationHeader) : null;
     }
  
 

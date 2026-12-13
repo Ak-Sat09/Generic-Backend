@@ -135,26 +135,46 @@ Without the secrets, the deploy run is skipped with a warning. Server settings s
 
 `PUT /blogs/{id}` (title, content) needs `Authorization: Bearer <token>`, and only the story's author may save (401 without login, 403 for anyone else, 404 if missing). The saved story is pushed to `/topic/blog/{id}` for live readers. The older WebSocket edit (`/app/edit-blog`) follows the same rule: it needs the author's token in the message, or the edit is dropped.
 
-## Sharing edit access (like Google Docs)
+## Sharing, private posts and edit requests (like Google Docs)
 
-The author can let other people edit a story by inviting them by email. Everyone else can only read.
+**Who can read:** `visibility` is `PUBLIC` (default, everyone) or `PRIVATE` (only the author and people added).
+A private post answers 404 to everyone else and is left out of `GET /blogs` and the sitemap.
+
+**Who can edit:** `editPolicy` is
+- `ONLY_ME`: just the author, even if editors were added.
+- `EDITORS`: the author and the editors they added.
+- `ANYONE_CAN_REQUEST` (default): same as `EDITORS`, and readers can click "Request to edit".
+
+**Adding people:** people added by email get access **straight away**, with no accept step, plus an email.
+Access follows the email, so someone without an account can register later with that email.
+
+Publish with everything in one call:
+
+```bash
+curl -X POST https://chronicle-blogs.duckdns.org/blogs \
+  -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"title":"Learn OS - Part 3","content":"...","visibility":"PRIVATE","editPolicy":"EDITORS",
+       "editors":["a@gmail.com","b@gmail.com"],"viewers":["c@gmail.com"],"appUrl":"https://chronicle09.vercel.app"}'
+```
+
+If any email in the lists is wrong, nothing is saved and you get 400 with the bad email. Each list can have at most 20 emails.
 
 | Method | Path | Who | What |
 |---|---|---|---|
-| GET | `/blogs/{id}/access` | anyone | `{ owner, canEdit }` for the current visitor |
-| GET | `/blogs/{id}/permissions` | author | people invited, with status `PENDING`, `ACCEPTED`, `DECLINED`, `REVOKED` or `EXPIRED` |
-| POST | `/blogs/{id}/permissions` | author | `{ email, appUrl }`: invite as editor, emails an Accept / Decline link |
-| POST | `/blogs/{id}/permissions/{pid}/resend` | author | new link for a pending, declined or expired invite |
-| DELETE | `/blogs/{id}/permissions/{pid}` | author | remove access or cancel the invite, right away |
-| GET | `/invites/{token}` | link holder | what the invite is for |
-| POST | `/invites/{token}/accept` | logged-in invitee | only the account with the invited email can accept |
-| POST | `/invites/{token}/decline` | link holder | no login needed |
-| GET | `/blogs/shared-with-me` | logged in | stories the user can edit |
+| GET | `/blogs/{id}/access` | anyone | `{ owner, canEdit, canRequest, requested, visibility, editPolicy }` |
+| PATCH | `/blogs/{id}/settings` | author | `{ visibility, editPolicy }` |
+| GET | `/blogs/{id}/permissions` | author | everyone added or asking: role `EDITOR`/`VIEWER`, status `ACCEPTED`, `REQUESTED`, `DECLINED`, `REVOKED` |
+| POST | `/blogs/{id}/permissions` | author | `{ email, role, appUrl }`: add now (adding again changes the role) |
+| DELETE | `/blogs/{id}/permissions/{pid}` | author | remove access right away |
+| POST | `/blogs/{id}/edit-requests` | logged-in reader | ask to edit; the author gets an email with Approve / Decline |
+| POST | `/blogs/{id}/permissions/{pid}/approve` or `/decline` | author | answer a request from the Share dialog |
+| GET | `/requests/{token}` | author | the page from the request email (needs the author's login, not just the link) |
+| POST | `/requests/{token}/approve` or `/decline` | author | answer from the email page; the reader gets an email with the answer |
+| GET | `/blogs/shared-with-me` | logged in | stories you were added to, with your role |
+| GET/POST | `/invites/{token}`, `/accept`, `/decline` | | old-style invites sent before direct access; still work for 7 days |
 
-- Invite links work for 7 days and only once, and only their hash is stored (`blog_permissions`).
-- A forwarded link is useless, because accepting checks the logged-in account's email.
-- Inviting the same person again replaces the old link. Each author can send up to 20 invites a day.
-- Editing (`PUT /blogs/{id}` and the live edit) is allowed for the author and accepted editors only.
+- Limits: an author can add 50 people a day; a reader can send 10 edit requests a day.
+- Editing (`PUT /blogs/{id}` and the live edit) checks the same rules on every save.
 
 ## Health and monitoring
 

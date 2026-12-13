@@ -30,4 +30,19 @@ class LoggingAccountMailer implements AccountMailer {
     public void sendEditInvite(String to, String inviterName, String storyTitle, String link) {
         log.info("Edit invite for {} from {} to '{}': {}", to, inviterName, storyTitle, link);
     }
+
+    @Override
+    public void sendAccessGranted(String to, String authorName, String storyTitle, String role, String link) {
+        log.info("{} can now {} '{}' (added by {}): {}", to, role, storyTitle, authorName, link);
+    }
+
+    @Override
+    public void sendEditRequest(String to, String requesterName, String requesterEmail, String storyTitle, String link) {
+        log.info("Edit request to {} from {} <{}> for '{}': {}", to, requesterName, requesterEmail, storyTitle, link);
+    }
+
+    @Override
+    public void sendEditRequestAnswered(String to, String storyTitle, boolean approved, String link) {
+        log.info("Edit request by {} for '{}' was {}: {}", to, storyTitle, approved ? "approved" : "declined", link);
+    }
 }

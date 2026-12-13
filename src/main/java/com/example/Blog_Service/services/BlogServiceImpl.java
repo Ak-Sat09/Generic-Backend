@@ -26,6 +26,10 @@ public class BlogServiceImpl implements BlogService {
         return repo.save(blog);
     }
 
+    public java.util.Optional<Blog> findById(String blogId) {
+        return repo.findById(blogId);
+    }
+
     @Override
     public Blog getById(String blogId) {
         return repo.findById(blogId)

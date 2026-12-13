@@ -12,9 +12,7 @@ public interface BlogPermissionRepo extends MongoRepository<BlogPermission, Stri
 
     List<BlogPermission> findByBlogIdOrderByCreatedAtDesc(String blogId);
 
-    Optional<BlogPermission> findFirstByBlogIdAndEmailAndStatusIn(String blogId, String email, Collection<BlogPermission.Status> statuses);
+    List<BlogPermission> findByBlogIdAndEmailAndStatusIn(String blogId, String email, Collection<BlogPermission.Status> statuses);
 
-    boolean existsByBlogIdAndUserIdAndStatus(String blogId, Long userId, BlogPermission.Status status);
-
-    List<BlogPermission> findByUserIdAndStatus(Long userId, BlogPermission.Status status);
+    List<BlogPermission> findByEmailAndStatus(String email, BlogPermission.Status status);
 }

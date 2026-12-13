@@ -12,4 +12,11 @@ public interface AccountMailer {
     void sendLoginCode(String to, String code, long validMinutes);
 
     void sendEditInvite(String to, String inviterName, String storyTitle, String link);
+
+    /** role is "edit" or "read". */
+    void sendAccessGranted(String to, String authorName, String storyTitle, String role, String link);
+
+    void sendEditRequest(String to, String requesterName, String requesterEmail, String storyTitle, String link);
+
+    void sendEditRequestAnswered(String to, String storyTitle, boolean approved, String link);
 }

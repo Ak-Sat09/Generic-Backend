@@ -2,6 +2,8 @@ package com.example.Blog_Service.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import com.example.Blog_Service.entity.Blog;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -16,5 +18,22 @@ public class CreateBlogRequest {
 
     @NotBlank(message = "Content cannot be empty")
     private String content;
+
+    /** PUBLIC (default) or PRIVATE. */
+    private Blog.Visibility visibility;
+
+    /** ONLY_ME, EDITORS or ANYONE_CAN_REQUEST (default). */
+    private Blog.EditPolicy editPolicy;
+
+    /** Emails that can edit straight away; they get an email, no accept step. */
+    @Size(max = 20, message = "Add at most 20 editors")
+    private List<String> editors;
+
+    /** Emails that can read a private post. */
+    @Size(max = 20, message = "Add at most 20 viewers")
+    private List<String> viewers;
+
+    /** The frontend's address, used for the link in those emails. */
+    private String appUrl;
 
 }

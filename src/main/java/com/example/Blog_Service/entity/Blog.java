@@ -26,9 +26,28 @@ public class Blog {
 
     private Long authorId;
 
+    /** Who can read it. Null on older posts means PUBLIC. */
+    private Visibility visibility;
+
+    /** Who can edit it besides the author. Null on older posts means ANYONE_CAN_REQUEST. */
+    private EditPolicy editPolicy;
+
     @CreatedDate
     private LocalDateTime createdAt;
 
     @LastModifiedDate
     private LocalDateTime updatedAt;
+
+    public enum Visibility { PUBLIC, PRIVATE }
+
+    /** ONLY_ME: just the author. EDITORS: the author and people they added. ANYONE_CAN_REQUEST: also readers who ask and are approved. */
+    public enum EditPolicy { ONLY_ME, EDITORS, ANYONE_CAN_REQUEST }
+
+    public static boolean isPrivate(Blog blog) {
+        return blog.getVisibility() == Visibility.PRIVATE;
+    }
+
+    public static EditPolicy policyOf(Blog blog) {
+        return blog.getEditPolicy() == null ? EditPolicy.ANYONE_CAN_REQUEST : blog.getEditPolicy();
+    }
 }
