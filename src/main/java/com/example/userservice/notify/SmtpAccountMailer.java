@@ -62,6 +62,17 @@ class SmtpAccountMailer implements AccountMailer {
                         + note("It expires in " + validMinutes + " minutes. If you didn't ask for it, ignore this email."));
     }
 
+    @Override
+    public void sendEditInvite(String to, String inviterName, String storyTitle, String link) {
+        String who = StringUtils.hasText(inviterName) ? inviterName : "Someone";
+        send(to, who + " invited you to edit \"" + storyTitle + "\"",
+                who + " invited you to edit the story \"" + storyTitle + "\" on Chronicle.\n\nAccept or decline here:\n" + link
+                        + "\n\nThe invite works for 7 days. If you don't know this person, ignore this email.",
+                paragraph(HtmlUtils.htmlEscape(who) + " invited you to edit the story <strong>" + HtmlUtils.htmlEscape(storyTitle) + "</strong> on Chronicle.")
+                        + button(link, "Accept or decline")
+                        + note("The invite works for 7 days. To accept, log in or register with this email address."));
+    }
+
     private void send(String to, String subject, String text, String htmlBody) {
         try {
             MimeMessage message = mailSender.createMimeMessage();

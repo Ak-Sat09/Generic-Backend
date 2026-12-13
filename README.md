@@ -135,6 +135,27 @@ Without the secrets, the deploy run is skipped with a warning. Server settings s
 
 `PUT /blogs/{id}` (title, content) needs `Authorization: Bearer <token>`, and only the story's author may save (401 without login, 403 for anyone else, 404 if missing). The saved story is pushed to `/topic/blog/{id}` for live readers. The older WebSocket edit (`/app/edit-blog`) follows the same rule: it needs the author's token in the message, or the edit is dropped.
 
+## Sharing edit access (like Google Docs)
+
+The author can let other people edit a story by inviting them by email. Everyone else can only read.
+
+| Method | Path | Who | What |
+|---|---|---|---|
+| GET | `/blogs/{id}/access` | anyone | `{ owner, canEdit }` for the current visitor |
+| GET | `/blogs/{id}/permissions` | author | people invited, with status `PENDING`, `ACCEPTED`, `DECLINED`, `REVOKED` or `EXPIRED` |
+| POST | `/blogs/{id}/permissions` | author | `{ email, appUrl }`: invite as editor, emails an Accept / Decline link |
+| POST | `/blogs/{id}/permissions/{pid}/resend` | author | new link for a pending, declined or expired invite |
+| DELETE | `/blogs/{id}/permissions/{pid}` | author | remove access or cancel the invite, right away |
+| GET | `/invites/{token}` | link holder | what the invite is for |
+| POST | `/invites/{token}/accept` | logged-in invitee | only the account with the invited email can accept |
+| POST | `/invites/{token}/decline` | link holder | no login needed |
+| GET | `/blogs/shared-with-me` | logged in | stories the user can edit |
+
+- Invite links work for 7 days and only once, and only their hash is stored (`blog_permissions`).
+- A forwarded link is useless, because accepting checks the logged-in account's email.
+- Inviting the same person again replaces the old link. Each author can send up to 20 invites a day.
+- Editing (`PUT /blogs/{id}` and the live edit) is allowed for the author and accepted editors only.
+
 ## Health and monitoring
 
 - `GET /health/live` answers `{"status":"UP"}` as soon as the app runs. The deploy check uses it.

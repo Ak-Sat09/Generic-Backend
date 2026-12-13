@@ -25,4 +25,9 @@ class LoggingAccountMailer implements AccountMailer {
     public void sendLoginCode(String to, String code, long validMinutes) {
         log.info("Login code for {} is {}", to, code);
     }
+
+    @Override
+    public void sendEditInvite(String to, String inviterName, String storyTitle, String link) {
+        log.info("Edit invite for {} from {} to '{}': {}", to, inviterName, storyTitle, link);
+    }
 }

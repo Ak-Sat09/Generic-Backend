@@ -34,7 +34,7 @@ public class BlogSocketController {
             return;
         }
         try {
-            Blog updated = service.updateAsAuthor(request.getId(), userId, request.getTitle(), request.getContent());
+            Blog updated = service.edit(request.getId(), userId, request.getTitle(), request.getContent());
             messagingTemplate.convertAndSend("/topic/blog/" + updated.getId(), updated);
         } catch (BlogEditException e) {
             log.warn("Live edit of blog {} by user {} refused: {}", request.getId(), userId, e.getMessage());

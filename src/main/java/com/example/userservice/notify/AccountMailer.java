@@ -10,4 +10,6 @@ public interface AccountMailer {
     void sendPasswordResetLink(String to, String link);
 
     void sendLoginCode(String to, String code, long validMinutes);
+
+    void sendEditInvite(String to, String inviterName, String storyTitle, String link);
 }

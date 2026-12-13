@@ -56,7 +56,7 @@ public class BlogController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Please log in to edit this story"));
         }
         try {
-            Blog updated = service.updateAsAuthor(id, userId, request.title(), request.content());
+            Blog updated = service.edit(id, userId, request.title(), request.content());
             messagingTemplate.convertAndSend("/topic/blog/" + updated.getId(), updated);
             return ResponseEntity.ok(updated);
         } catch (BlogEditException e) {

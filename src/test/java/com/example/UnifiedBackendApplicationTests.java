@@ -121,4 +121,10 @@ class UnifiedBackendApplicationTests {
         mvc.perform(put("/blogs/any-id").header("Authorization", "Bearer forged").contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"x\",\"content\":\"y\"}"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void sharingEndpointsNeedALogin() throws Exception {
+        mvc.perform(get("/blogs/shared-with-me")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/invites/some-token/accept")).andExpect(status().isUnauthorized());
+    }
 }

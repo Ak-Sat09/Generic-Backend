@@ -120,7 +120,7 @@ public class AccountLinkService {
     }
 
     /** The app's own address if we know it; otherwise the first allowed frontend. */
-    String origin(String appUrl) {
+    public String origin(String appUrl) {
         List<String> allowed = links.allowedOrigins();
         if (appUrl != null) {
             String trimmed = appUrl.trim().replaceAll("/+$", "");

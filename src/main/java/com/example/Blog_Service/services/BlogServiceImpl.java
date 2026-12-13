@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import com.example.Blog_Service.dto.CreateBlogRequest;
 import com.example.Blog_Service.entity.Blog; 
 import com.example.Blog_Service.mapper.BlogMapper; 
+import com.example.Blog_Service.permissions.BlogPermissionService;
 import com.example.Blog_Service.repo.BlogRepo;
 
 import lombok.RequiredArgsConstructor;
@@ -16,7 +17,8 @@ import lombok.RequiredArgsConstructor;
 public class BlogServiceImpl implements BlogService {
 
     private final BlogRepo repo;
-    private final BlogMapper mapper;  
+    private final BlogMapper mapper;
+    private final BlogPermissionService permissions;  
 
     @Override
     public Blog create(CreateBlogRequest request, Long userId) {
@@ -38,10 +40,10 @@ public class BlogServiceImpl implements BlogService {
  
 
     /**
-     * Only the post's author may change it. Title and content are checked before anything is saved.
+     * Only the author, or someone the author invited as editor, may change it. Title and content are checked before anything is saved.
      */
     @Override
-    public Blog updateAsAuthor(String id, Long userId, String title, String content) {
+    public Blog edit(String id, Long userId, String title, String content) {
         if (title == null || title.isBlank() || title.trim().length() > 200) {
             throw new BlogEditException(BlogEditException.Reason.INVALID, "Title must be 1 to 200 characters");
         }
@@ -50,8 +52,8 @@ public class BlogServiceImpl implements BlogService {
         }
         Blog blog = repo.findById(id)
                 .orElseThrow(() -> new BlogEditException(BlogEditException.Reason.NOT_FOUND, "Story not found"));
-        if (userId == null || !userId.equals(blog.getAuthorId())) {
-            throw new BlogEditException(BlogEditException.Reason.NOT_AUTHOR, "Only the author can edit this story");
+        if (!permissions.canEdit(blog, userId)) {
+            throw new BlogEditException(BlogEditException.Reason.NOT_AUTHOR, "Only the author and invited editors can edit this story");
         }
         blog.setTitle(title.trim());
         blog.setContent(content);
