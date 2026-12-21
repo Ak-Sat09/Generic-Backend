@@ -1,0 +1,23 @@
+# Changelog
+
+Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
+
+## 1.4.0 (2026-12-21)
+
+- Outreach: marks contacts `FAILED` from "Mail Delivery Subsystem" reports (not found, blocked, other). One full mailbox scan, then nightly.
+- New HTML designs for every email (account, sharing, edit requests, Buy Together login code).
+
+## 1.3.0 (2026-12-13)
+
+- Blog: delete a story (author only), commenter names, who liked, most-liked stories first.
+- Blog: private posts, edit setting per post, editors and viewers on publish, request to edit with approve or decline.
+- Blog: only the author and invited editors can edit.
+
+## 1.2.0
+
+- Deploy on every push to main, with health check and rollback.
+- Health endpoint, checked 3 times a day. Daily blog publishing workflow.
+
+## 1.1.0
+
+- Central User Service: RS256 tokens, refresh tokens, email links, login codes, Google login.

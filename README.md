@@ -1,5 +1,7 @@
 # Unified Backend
 
+What changed in each version: see [CHANGELOG.md](CHANGELOG.md).
+
 This is the single Spring Boot backend for all the apps. Each one is built as a separate service, then deployed together on one AWS EC2 instance to keep hosting costs low. It combines:
 
 | Module | Package | Paths |
