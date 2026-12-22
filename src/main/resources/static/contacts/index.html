@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Outreach companies</title>
+<style>
+  :root {
+    --ink: #17202b; --muted: #5f6b7a; --line: #e3e7ee; --bg: #f5f6f8; --card: #fff;
+    --sent: #4a6cf7; --responded: #1f9d61; --failed: #d64545; --unknown: #9aa3af;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .controls { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .search { position: relative; }
+  .search input {
+    width: 100%; padding: 12px 14px 12px 40px; border: 1px solid var(--line); border-radius: 10px;
+    font: inherit; font-size: 16px; background: var(--card);
+  }
+  .search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  select { padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: var(--card); }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--sent); outline-offset: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 20px; align-items: center; }
+  .chips span.label { color: var(--muted); font-size: 13px; margin-right: 4px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card);
+    border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--ink);
+  }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .chip[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .summary { display: flex; flex-wrap: wrap; gap: 24px; margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+  .summary strong { color: var(--ink); font-size: 18px; margin-right: 4px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 11px 16px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-size: 12.5px; font-weight: 600; color: var(--muted); background: #fafbfc; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; }
+  td.zero { color: #c3c9d2; }
+  .mix { display: flex; height: 8px; width: 140px; border-radius: 4px; overflow: hidden; background: #eef0f3; margin-left: auto; }
+  .mix span { height: 100%; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
+  .note { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
+  .error { background: #fdecec; color: #8a1f1f; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; }
+  .gate { max-width: 380px; margin: 12vh auto 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px; }
+  .gate input { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; margin: 12px 0; }
+  .gate label.remember { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--muted); margin-bottom: 16px; }
+  .btn { background: var(--ink); color: #fff; border: 0; border-radius: 10px; padding: 11px 16px; font: inherit; cursor: pointer; width: 100%; }
+  .link { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font: inherit; font-size: 13px; padding: 0; }
+  @media (max-width: 680px) {
+    .controls { grid-template-columns: 1fr; }
+    .hide-sm { display: none; }
+    th, td { padding: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="gate" class="gate" hidden>
+  <h1>Outreach companies</h1>
+  <p class="sub" style="margin:0">Enter your outreach admin key to continue.</p>
+  <form id="gateForm">
+    <input id="keyInput" type="password" autocomplete="off" placeholder="Admin key" aria-label="Admin key" required>
+    <label class="remember"><input id="remember" type="checkbox" style="width:auto;margin:0"> Remember on this device</label>
+    <div id="gateError" class="error" hidden></div>
+    <button class="btn" type="submit">Open</button>
+  </form>
+</div>
+
+<main id="app" hidden>
+  <h1>Outreach companies</h1>
+  <p class="sub">Every company you wrote to, and how many contacts are in each status. <button class="link" id="lock" type="button">Lock</button></p>
+
+  <div class="controls">
+    <label class="search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input id="q" type="search" placeholder="Search company, e.g. airtel" aria-label="Search company name" autocomplete="off">
+    </label>
+    <select id="sort" aria-label="Sort">
+      <option value="">Best match / A–Z</option>
+      <option value="total">Most emails</option>
+      <option value="responded">Most replies</option>
+      <option value="failed">Most failed</option>
+      <option value="sent">Most waiting</option>
+      <option value="name">Name A–Z</option>
+    </select>
+  </div>
+
+  <div class="chips" id="chips" role="group" aria-label="Show only companies with"><span class="label">Show only companies with:</span></div>
+
+  <div id="error" class="error" hidden></div>
+  <div class="summary" id="summary" aria-live="polite"></div>
+
+  <div class="card">
+    <table>
+      <thead id="head"></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="empty" class="empty" hidden></div>
+  </div>
+  <p class="note" id="engine"></p>
+</main>
+
+<script>
+const LABELS = { SENT: "Waiting", RESPONDED: "Replied", FAILED: "Failed", UNKNOWN: "No status" };
+const COLORS = { SENT: "var(--sent)", RESPONDED: "var(--responded)", FAILED: "var(--failed)" };
+const STORE_KEY = "outreachAdminKey";
+const $ = (id) => document.getElementById(id);
+const selected = new Set();
+let key = null;
+let timer = null;
+let seq = 0;
+
+function readKey() {
+  try { return sessionStorage.getItem(STORE_KEY) || localStorage.getItem(STORE_KEY); } catch { return null; }
+}
+function saveKey(value, remember) {
+  try {
+    sessionStorage.setItem(STORE_KEY, value);
+    if (remember) localStorage.setItem(STORE_KEY, value);
+  } catch { /* storage off: keep it in memory only */ }
+}
+function forgetKey() {
+  try { sessionStorage.removeItem(STORE_KEY); localStorage.removeItem(STORE_KEY); } catch {}
+  key = null;
+}
+
+function showGate(message) {
+  $("app").hidden = true;
+  $("gate").hidden = false;
+  $("gateError").hidden = !message;
+  $("gateError").textContent = message || "";
+  $("keyInput").focus();
+}
+
+async function load() {
+  const mine = ++seq;
+  const params = new URLSearchParams();
+  const q = $("q").value.trim();
+  if (q) params.set("q", q);
+  if (selected.size) params.set("status", [...selected].join(","));
+  if ($("sort").value) params.set("sort", $("sort").value);
+  history.replaceState(null, "", params.toString() ? "?" + params : location.pathname);
+
+  let res;
+  try {
+    res = await fetch("/api/contacts/companies?" + params, { headers: { "X-Admin-Key": key } });
+  } catch {
+    if (mine === seq) showError("Can't reach the server. Check your internet connection.");
+    return false;
+  }
+  if (mine !== seq) return true;
+  if (res.status === 401) { forgetKey(); showGate("That key didn't work. Try again."); return false; }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) { showError(body.message || "Something went wrong (" + res.status + ")."); return false; }
+  $("error").hidden = true;
+  render(body);
+  return true;
+}
+
+function showError(text) {
+  $("error").textContent = text;
+  $("error").hidden = false;
+}
+
+function render(data) {
+  const statuses = Object.keys(data.totals);
+  if ($("chips").children.length === 1) {
+    statuses.filter((s) => s !== "UNKNOWN").forEach((s) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.setAttribute("aria-pressed", String(selected.has(s)));
+      b.innerHTML = `<i style="background:${COLORS[s] || "var(--unknown)"}"></i>${LABELS[s] || s}`;
+      b.onclick = () => {
+        selected.has(s) ? selected.delete(s) : selected.add(s);
+        b.setAttribute("aria-pressed", String(selected.has(s)));
+        load();
+      };
+      $("chips").appendChild(b);
+    });
+  }
+
+  const shown = statuses.filter((s) => s !== "UNKNOWN" || data.totals.UNKNOWN > 0);
+  const total = Object.values(data.totals).reduce((a, b) => a + b, 0);
+  $("summary").innerHTML =
+    `<span><strong>${data.count}</strong>${data.count === 1 ? "company" : "companies"}</span>` +
+    `<span><strong>${total}</strong>emails</span>` +
+    shown.map((s) => `<span><strong>${data.totals[s]}</strong>${(LABELS[s] || s).toLowerCase()}</span>`).join("");
+
+  $("head").innerHTML = "<tr><th>Company</th>" + shown.map((s) => `<th>${LABELS[s] || s}</th>`).join("") +
+    "<th>Total</th><th class='hide-sm'><span class='sr'>Mix</span></th></tr>";
+
+  const rows = $("rows");
+  rows.textContent = "";
+  data.companies.forEach((c) => {
+    const tr = document.createElement("tr");
+    const name = document.createElement("td");
+    name.textContent = c.companyName;
+    tr.appendChild(name);
+    shown.forEach((s) => {
+      const td = document.createElement("td");
+      const n = c.statuses[s] || 0;
+      td.className = "num" + (n === 0 ? " zero" : "");
+      td.textContent = n;
+      tr.appendChild(td);
+    });
+    const tot = document.createElement("td");
+    tot.className = "num";
+    tot.textContent = c.total;
+    tr.appendChild(tot);
+    const mix = document.createElement("td");
+    mix.className = "hide-sm";
+    const bar = document.createElement("div");
+    bar.className = "mix";
+    bar.title = shown.map((s) => `${LABELS[s] || s}: ${c.statuses[s] || 0}`).join(", ");
+    shown.forEach((s) => {
+      const n = c.statuses[s] || 0;
+      if (!n) return;
+      const part = document.createElement("span");
+      part.style.width = (100 * n / c.total) + "%";
+      part.style.background = COLORS[s] || "var(--unknown)";
+      bar.appendChild(part);
+    });
+    mix.appendChild(bar);
+    tr.appendChild(mix);
+    rows.appendChild(tr);
+  });
+
+  const empty = data.companies.length === 0;
+  $("empty").hidden = !empty;
+  $("empty").textContent = data.query
+    ? `No company matches "${data.query}". Try fewer letters.`
+    : selected.size ? "No company has contacts with that status." : "No contacts yet.";
+  $("engine").textContent = data.search === "simple"
+    ? "Using simple search. Create the Atlas Search index for better matches (see README)."
+    : "";
+}
+
+$("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+$("sort").addEventListener("change", load);
+$("lock").addEventListener("click", () => { forgetKey(); showGate(); });
+
+$("gateForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  key = $("keyInput").value.trim();
+  $("gate").hidden = true;
+  $("app").hidden = false;
+  if (await load()) saveKey(key, $("remember").checked);
+  $("keyInput").value = "";
+});
+
+// restore search from the address bar
+const start = new URLSearchParams(location.search);
+$("q").value = start.get("q") || "";
+$("sort").value = start.get("sort") || "";
+(start.get("status") || "").split(",").filter(Boolean).forEach((s) => selected.add(s.toUpperCase()));
+
+key = readKey();
+if (key) { $("app").hidden = false; load(); } else { showGate(); }
+</script>
+</body>
+</html>

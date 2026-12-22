@@ -133,4 +133,12 @@ class UnifiedBackendApplicationTests {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/blogs/some-id"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void companySearchNeedsTheAdminKeyAndThePageIsServed() throws Exception {
+        mvc.perform(get("/api/contacts/companies").header("X-Admin-Key", "wrong-key"))
+                .andExpect(result -> org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus()).isIn(401, 503));
+        mvc.perform(get("/contacts"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl("/contacts/index.html"));
+    }
 }

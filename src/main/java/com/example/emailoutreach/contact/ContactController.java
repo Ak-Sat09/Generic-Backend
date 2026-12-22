@@ -1,0 +1,85 @@
+package com.example.emailoutreach.contact;
+
+import com.example.emailoutreach.EmailOutreachProperties;
+import com.example.emailoutreach.template.OutreachException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Companies with how many contacts are in each status. Needs the X-Admin-Key header
+ * (EMAIL_OUTREACH_ADMIN_KEY); with no key configured, it is off.
+ */
+@RestController
+@RequestMapping("/api/contacts")
+class ContactController {
+
+    private final CompanySearch search;
+    private final byte[] adminKey;
+
+    ContactController(CompanySearch search, EmailOutreachProperties properties) {
+        this.search = search;
+        this.adminKey = StringUtils.hasText(properties.adminKey()) ? properties.adminKey().getBytes(StandardCharsets.UTF_8) : null;
+    }
+
+    /**
+     * GET /api/contacts/companies?q=airtel&status=FAILED,RESPONDED&sort=failed
+     *
+     * @param q      company name (partial words and small typos are fine); empty lists all
+     * @param status comma-separated statuses; only companies with at least one of them
+     * @param sort   relevance, name, total, sent, responded or failed
+     */
+    @GetMapping("/companies")
+    ResponseEntity<Map<String, Object>> companies(@RequestHeader(value = "X-Admin-Key", required = false) String key,
+                                                  @RequestParam(required = false) String q,
+                                                  @RequestParam(required = false) String status,
+                                                  @RequestParam(required = false) String sort) {
+        requireAdmin(key);
+        Set<String> statuses = status == null ? Set.of() : Arrays.stream(status.split(","))
+                .map(s -> s.trim().toUpperCase(Locale.ROOT)).filter(s -> !s.isEmpty()).collect(Collectors.toSet());
+        CompanySearch.Result result = search.find(q, statuses, sort);
+
+        List<Map<String, Object>> companies = result.companies().stream().map(c -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("companyName", c.companyName());
+            row.put("total", c.total());
+            row.put("statuses", c.statuses());
+            if (c.score() != null) row.put("score", c.score());
+            return row;
+        }).toList();
+        Map<String, Long> totals = new LinkedHashMap<>(MongoContactStore.emptyStatuses());
+        result.companies().forEach(c -> c.statuses().forEach((s, n) -> totals.merge(s, n, Long::sum)));
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("query", result.query());
+        body.put("search", result.engine());
+        body.put("count", companies.size());
+        body.put("totals", totals);
+        body.put("companies", companies);
+        return ResponseEntity.ok(body);
+    }
+
+    private void requireAdmin(String key) {
+        if (adminKey == null) {
+            throw new OutreachException(HttpStatus.SERVICE_UNAVAILABLE, "Contacts are not set up (EMAIL_OUTREACH_ADMIN_KEY)");
+        }
+        if (key == null || !MessageDigest.isEqual(adminKey, key.getBytes(StandardCharsets.UTF_8))) {
+            throw new OutreachException(HttpStatus.UNAUTHORIZED, "Missing or wrong X-Admin-Key");
+        }
+    }
+}

@@ -2,6 +2,11 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.5.0 (2026-12-22)
+
+- Outreach: company search page and API with counts per status, Atlas Search with typo tolerance, filter and sort.
+- Contacts: one set of failure fields; Sent backfill keeps bounced contacts FAILED; markSent never undoes a reply.
+
 ## 1.4.0 (2026-12-21)
 
 - Outreach: marks contacts `FAILED` from "Mail Delivery Subsystem" reports (not found, blocked, other). One full mailbox scan, then nightly.

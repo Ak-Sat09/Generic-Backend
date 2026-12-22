@@ -102,6 +102,37 @@ Other details:
 - **Waits for the backfill.** It skips the run while `sync_state` `backfill` is `RUNNING`.
 - **Schedule.** `email-outreach.reply-sync.enabled` and `cron` are set in `application.yaml` (on, 2 AM). If no Gmail credentials are set, the job logs an error and does nothing.
 
+### Company search (contacts)
+
+A page and an API that show every company you wrote to and how many contacts are in each status (SENT, RESPONDED, FAILED).
+
+- **Page:** `https://chronicle-blogs.duckdns.org/contacts`. It asks for the outreach admin key once and can remember it on that device. It has search, filter chips by status, and sort (most replies, most failed, most emails, A–Z).
+- **API:** `GET /api/contacts/companies?q=airtel&status=FAILED,RESPONDED&sort=failed` with the header `X-Admin-Key: <EMAIL_OUTREACH_ADMIN_KEY>`.
+  - `q`: company name. Partial words and small typos are fine (`air` finds Airtel, `airtle` finds Airtel).
+  - `status`: only companies with at least one contact in these statuses.
+  - `sort`: `relevance` (default when searching), `name` (default otherwise), `total`, `sent`, `responded` or `failed`.
+  - Response: `{ query, search, count, totals: {SENT, RESPONDED, FAILED}, companies: [{ companyName, total, statuses: {...}, score }] }`.
+  - With no key configured on the server, the API answers 503. With a wrong key, 401.
+- **Search:** Atlas Search when its index exists (`search: "atlas"`). Otherwise it uses a simple match on the server with the same typo tolerance (`search: "simple"`).
+
+**One-time setup: Atlas Search index.** In MongoDB Atlas, go to your cluster, then **Atlas Search**, then **Create Search Index** and choose **JSON Editor**. Pick database `email_outreach`, collection `email_contacts`, name the index `company_search`, and paste:
+
+```json
+{
+  "mappings": {
+    "dynamic": false,
+    "fields": {
+      "companyName": [
+        { "type": "string" },
+        { "type": "autocomplete", "tokenization": "edgeGram", "minGrams": 2, "maxGrams": 15, "foldDiacritics": true }
+      ]
+    }
+  }
+}
+```
+
+**Contact store** (`contact/MongoContactStore`): `markSent` adds 1 to `sentCount` and never turns a RESPONDED contact back to SENT. The Sent-folder backfill (`applySentBatch`) no longer clears a FAILED that came from a delivery report (`failedAt` set). Failure fields are `failReason`, `failCode` and `failedAt` everywhere.
+
 ### Email templates (master list)
 
 `email_templates` (in `email_outreach`) keeps reusable emails: name, subject, body and the PDF to attach. The PDF itself lives in a **private S3 bucket**; the template only stores its bucket, key, file name and size. Every change raises `version`, and a new PDF always gets a new key (`templates/{id}/v{version}-xxxx.pdf`), so older files are never overwritten.
