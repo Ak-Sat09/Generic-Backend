@@ -2,6 +2,10 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.5.2 (2026-12-23)
+
+- Server logs to /var/log/chronicle-backend: all.log, info.log, error.log, daily zipped archive kept 7 days.
+
 ## 1.5.1 (2026-12-23)
 
 - Contacts page: click a company to see and copy its email IDs (all, or without failed).

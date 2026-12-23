@@ -183,6 +183,33 @@ Without the secrets, the deploy run is skipped with a warning. Server settings s
 
 `PUT /blogs/{id}` (title, content) needs `Authorization: Bearer <token>`, and only the story's author may save (401 without login, 403 for anyone else, 404 if missing). The saved story is pushed to `/topic/blog/{id}` for live readers. The older WebSocket edit (`/app/edit-blog`) follows the same rule: it needs the author's token in the message, or the edit is dropped.
 
+## Server logs (last 7 days)
+
+`src/main/resources/logback-spring.xml` writes logs to the console (so `journalctl` still works) and to files:
+
+```
+/var/log/chronicle-backend/
+  all.log        everything
+  info.log       only INFO lines
+  error.log      only ERROR lines
+  archived/      one zipped file per kind per day, e.g. all-2026-12-22.log.gz
+```
+
+- At midnight, each file moves to `archived/`. Archives older than **7 days** are deleted, and each kind is capped at 300 MB in total.
+- The folder comes from the `LOG_DIR` environment variable. Without it (laptop, GitHub tests) logs go to `./logs` (ignored by git).
+
+**One-time server setup:**
+
+```bash
+SVC_USER=$(systemctl show -p User --value chronicle-backend); SVC_USER=${SVC_USER:-root}
+sudo mkdir -p /var/log/chronicle-backend/archived
+sudo chown -R "$SVC_USER":"$SVC_USER" /var/log/chronicle-backend
+printf '[Service]\nEnvironment="LOG_DIR=/var/log/chronicle-backend"\n' | sudo tee /etc/systemd/system/chronicle-backend.service.d/logs.conf
+sudo systemctl daemon-reload && sudo systemctl restart chronicle-backend
+```
+
+**Reading logs:** `tail -f /var/log/chronicle-backend/all.log`, `less /var/log/chronicle-backend/error.log`, `zcat /var/log/chronicle-backend/archived/error-2026-12-22.log.gz`.
+
 ## Email designs
 
 Every email (confirm email, reset password, login code, sharing and edit requests, Buy Together login code)
