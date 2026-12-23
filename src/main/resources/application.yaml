@@ -168,3 +168,31 @@ email-outreach:
     region: ${EMAIL_OUTREACH_BUCKET_REGION:eu-north-1}
   # secret sent as the X-Admin-Key header to manage templates; the endpoints are off while empty
   admin-key: ${EMAIL_OUTREACH_ADMIN_KEY:}
+
+# Daily job search (OpenWeb Ninja JSearch). Key only from the environment, never in this file.
+jobsearch:
+  enabled: ${JOBSEARCH_ENABLED:true}
+  api-key: ${OPENWEBNINJA_API_KEY:}
+  base-url: https://api.openwebninja.com/jsearch/search-v2
+  timeout: 60s
+  database: ${JOBSEARCH_DB:job_search}
+  admin-key: ${JOBSEARCH_ADMIN_KEY:${EMAIL_OUTREACH_ADMIN_KEY:}}
+  zone: Asia/Kolkata
+  # free plan is 200 a month: 6 for the 4 AM run + 1 to test by hand each day, never more than 190 a month
+  daily-limit: 7
+  monthly-limit: 190
+  defaults:
+    country: in
+    num-pages: 1
+    date-posted: today
+  batches:
+    - name: early-morning
+      cron: "0 0 4 * * *"
+      searches:
+        - query: java developer in noida
+        - query: java developer in gurgaon
+        - query: java developer in delhi
+        - query: spring boot developer
+          work-from-home: true
+        - query: java fresher in noida
+        - query: java fresher in gurgaon

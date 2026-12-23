@@ -183,6 +183,37 @@ Without the secrets, the deploy run is skipped with a warning. Server settings s
 
 `PUT /blogs/{id}` (title, content) needs `Authorization: Bearer <token>`, and only the story's author may save (401 without login, 403 for anyone else, 404 if missing). The saved story is pushed to `/topic/blog/{id}` for live readers. The older WebSocket edit (`/app/edit-blog`) follows the same rule: it needs the author's token in the message, or the edit is dropped.
 
+## Daily job search (package `jobsearch`)
+
+Every day at **4 AM India time** the app runs 6 job searches on OpenWeb Ninja JSearch and saves new jobs in MongoDB.
+
+- **Searches and time:** in `application.yaml` under `jobsearch.batches` (java developer in noida, gurgaon, delhi; spring boot developer with work from home; java fresher in noida, gurgaon). Add a batch with its own `cron` to run at another time. Each search uses `country=in`, `num_pages=1`, `date_posted=today` (`jobsearch.defaults`).
+- **API key:** only from the `OPENWEBNINJA_API_KEY` environment variable, sent in the `x-api-key` header. It never appears in code, logs or error messages. Without it, searches are skipped with "not set up".
+- **Request limit (free plan is 200 a month):** at most **7 a day** (6 for the 4 AM run + 1 to test by hand) and **190 a month**. A request is counted **before** it is sent, so failed calls count too. There are no automatic retries. Counts are in `job_search.request_usage` (one document per month), so a restart never resets them. If one search fails, it is logged and the next one runs.
+- **Storage:** database `job_search` (`JOBSEARCH_DB`), collection `jobs`, `_id` = `job_uid` (or `job_id` when missing). Fields: title, companyName, location, jobType, remote, description, applyLink, source, platform (`JSEARCH`), postedAt, minExperience, maxExperience, emails, status (`NEW` / `APPLIED` / `REJECTED`, default NEW), savedAt, statusChangedAt.
+- **Duplicates:** a job whose id is already saved is skipped and never overwritten, so your APPLIED status stays.
+- **Experience:** read from the job title and text. "0-1 year" gives 0 to 1, "1 to 3 years" gives 1 to 3, "3+ years" gives 3 and up, "minimum 2 years" gives 2 and up, "fresher" gives 0 to 0. Nothing written gives null for both, and the job is still saved. Only numbers followed by "year"/"yr" count, so salaries like "3-5 LPA" are ignored.
+- **Emails:** every email ID in the job text, lower case, no duplicates. File names like `logo@2x.png` and placeholder domains are skipped.
+
+**Endpoints** (header `X-Admin-Key`, the same key as `/contacts`; `JOBSEARCH_ADMIN_KEY` can set a different one):
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/jobs?status=NEW&city=noida&maxExperience=1&hasEmail=true&page=0&size=20` | saved jobs, newest first. `maxExperience` keeps jobs that ask for at most that many years, plus jobs that don't say. `size` is at most 100. |
+| PATCH | `/api/jobs/{id}/status` | body `{"status":"APPLIED"}` |
+| POST | `/api/jobs/search/run` | body `{"query":"java developer in noida","workFromHome":false}`. Runs one search now; uses 1 request and follows the limits. |
+| GET | `/api/jobs/usage` | requests used today and this month |
+
+**Server setup:**
+
+```bash
+printf '[Service]\nEnvironment="OPENWEBNINJA_API_KEY=PASTE_KEY_HERE"\n' | sudo tee /etc/systemd/system/chronicle-backend.service.d/jobsearch.conf >/dev/null
+sudo chmod 600 /etc/systemd/system/chronicle-backend.service.d/jobsearch.conf
+sudo systemctl daemon-reload && sudo systemctl restart chronicle-backend
+```
+
+To turn the daily run off without a deploy, add `Environment="JOBSEARCH_ENABLED=false"`.
+
 ## Server logs (last 7 days)
 
 `src/main/resources/logback-spring.xml` writes logs to the console (so `journalctl` still works) and to files:

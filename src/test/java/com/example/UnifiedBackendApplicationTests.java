@@ -141,4 +141,12 @@ class UnifiedBackendApplicationTests {
         mvc.perform(get("/contacts"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl("/contacts/index.html"));
     }
+
+    @Test
+    void jobsNeedTheAdminKey() throws Exception {
+        mvc.perform(get("/api/jobs").header("X-Admin-Key", "wrong-key"))
+                .andExpect(result -> org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus()).isIn(401, 503));
+        mvc.perform(post("/api/jobs/search/run").contentType("application/json").content("{\"query\":\"java\"}"))
+                .andExpect(result -> org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus()).isIn(401, 503));
+    }
 }
