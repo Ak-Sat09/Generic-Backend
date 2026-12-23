@@ -79,4 +79,23 @@ class ContactActivityTest {
         assertThatThrownBy(() -> controller.activityList("secret", 24, "everything")).isInstanceOf(OutreachException.class);
         assertThatThrownBy(() -> controller.activityList("wrong", 24, "sent")).isInstanceOf(OutreachException.class);
     }
+
+    @Test
+    void listsEveryoneAtOneCompany() {
+        EmailContact a = new EmailContact();
+        a.setEmail("hr@wipro.com");
+        a.setCompanyName("Wipro");
+        a.setStatus(ContactStatus.SENT);
+        a.setSentCount(2);
+        when(store.contactsOfCompany("Wipro", ContactController.LIST_LIMIT)).thenReturn(java.util.List.of(a));
+
+        Map<String, Object> body = controller.company("secret", "Wipro").getBody();
+
+        assertThat(body).containsEntry("companyName", "Wipro").containsEntry("count", 1);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((java.util.List<Map<String, Object>>) body.get("contacts")).get(0);
+        assertThat(row).containsEntry("email", "hr@wipro.com").containsEntry("status", "SENT").containsEntry("sentCount", 2);
+        assertThatThrownBy(() -> controller.company("secret", " ")).isInstanceOf(OutreachException.class);
+        assertThatThrownBy(() -> controller.company("wrong", "Wipro")).isInstanceOf(OutreachException.class);
+    }
 }

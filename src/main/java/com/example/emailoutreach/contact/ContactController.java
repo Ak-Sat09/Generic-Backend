@@ -135,20 +135,39 @@ class ContactController {
         } catch (IllegalArgumentException e) {
             throw new OutreachException(HttpStatus.BAD_REQUEST, "type must be sent, delivered, failed, replied or companies");
         }
-        List<Map<String, Object>> rows = store.contactsSince(since, group, LIST_LIMIT).stream().map(c -> {
-            Map<String, Object> row = new LinkedHashMap<>();
-            row.put("email", c.getEmail());
-            row.put("companyName", c.getCompanyName());
-            row.put("status", c.getStatus() == null ? null : c.getStatus().name());
-            row.put("lastSentAt", c.getLastSentAt());
-            row.put("respondedAt", c.getRespondedAt());
-            row.put("failReason", c.getFailReason());
-            row.put("failCode", c.getFailCode());
-            return row;
-        }).toList();
+        List<Map<String, Object>> rows = store.contactsSince(since, group, LIST_LIMIT).stream().map(ContactController::row).toList();
         body.put("count", rows.size());
         body.put("contacts", rows);
         return ResponseEntity.ok(body);
+    }
+
+    /** GET /api/contacts/company?name=Wipro: everyone you emailed at that company, newest first. */
+    @GetMapping("/company")
+    ResponseEntity<Map<String, Object>> company(@RequestHeader(value = "X-Admin-Key", required = false) String key,
+                                                @RequestParam String name) {
+        requireAdmin(key);
+        if (name.isBlank() || name.length() > 200) {
+            throw new OutreachException(HttpStatus.BAD_REQUEST, "Give a company name");
+        }
+        List<Map<String, Object>> rows = store.contactsOfCompany(name, LIST_LIMIT).stream().map(ContactController::row).toList();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("companyName", name);
+        body.put("count", rows.size());
+        body.put("contacts", rows);
+        return ResponseEntity.ok(body);
+    }
+
+    private static Map<String, Object> row(EmailContact c) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("email", c.getEmail());
+        row.put("companyName", c.getCompanyName());
+        row.put("status", c.getStatus() == null ? null : c.getStatus().name());
+        row.put("sentCount", c.getSentCount());
+        row.put("lastSentAt", c.getLastSentAt());
+        row.put("respondedAt", c.getRespondedAt());
+        row.put("failReason", c.getFailReason());
+        row.put("failCode", c.getFailCode());
+        return row;
     }
 
     private void requireAdmin(String key) {

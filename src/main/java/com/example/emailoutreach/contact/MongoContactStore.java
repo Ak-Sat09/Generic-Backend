@@ -99,6 +99,14 @@ class MongoContactStore implements ContactStore {
     }
 
     @Override
+    public List<EmailContact> contactsOfCompany(String companyName, int limit) {
+        Query query = Query.query(Criteria.where("companyName").is(companyName))
+                .with(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Order.desc("lastSentAt")))
+                .limit(limit);
+        return mongo.find(query, EmailContact.class);
+    }
+
+    @Override
     public List<CompanyActivity> companiesSince(Instant since, int limit) {
         List<Document> pipeline = List.of(
                 new Document("$match", new Document("lastSentAt", new Document("$gte", java.util.Date.from(since)))

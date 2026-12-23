@@ -4,6 +4,8 @@ Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` bec
 
 ## 1.5.1 (2026-12-23)
 
+- Contacts page: click a company to see and copy its email IDs (all, or without failed).
+
 - Contacts page: click a number in the strip to list the emails behind it (copy all), or the companies.
 
 - Contacts page: strip on top with the last 24 hours, 7 or 30 days: people emailed, delivered, failed, replied, companies.

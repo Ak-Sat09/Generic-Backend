@@ -60,6 +60,9 @@ public interface ContactStore {
     record CompanyActivity(String companyName, long people) {
     }
 
+    /** Everyone at one company (exact name, as stored), newest mailed first, at most {@code limit}. */
+    List<EmailContact> contactsOfCompany(String companyName, int limit);
+
     List<CompanyActivity> companiesSince(Instant since, int limit);
 
     /** One query for all given emails; keys are the stored emails. */

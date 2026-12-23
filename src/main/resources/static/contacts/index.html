@@ -80,6 +80,21 @@
   tr:last-child td { border-bottom: 0; }
   td.num { font-variant-numeric: tabular-nums; }
   td.zero { color: #c3c9d2; }
+  tr.company { cursor: pointer; }
+  tr.company:hover td { background: #f7f8fb; }
+  tr.company[aria-expanded="true"] td { background: #f1f4fb; }
+  tr.company td:first-child::before { content: "▸"; display: inline-block; width: 16px; color: var(--muted); transition: transform .15s; }
+  tr.company[aria-expanded="true"] td:first-child::before { transform: rotate(90deg); }
+  tr.people > td { background: #fbfcfe; padding: 0 16px 14px 32px; text-align: left; white-space: normal; }
+  .people-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 0 8px; }
+  .people-tools button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .people-tools span { color: var(--muted); font-size: 13px; }
+  .people-list { list-style: none; margin: 0; padding: 0; }
+  .people-list li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .people-list li .email { font-weight: 500; flex: 1 1 220px; overflow-wrap: anywhere; }
+  .people-list li .meta { color: var(--muted); font-size: 13px; }
+  .people-list li button.copy-one { border: 0; background: none; color: var(--sent); cursor: pointer; font: inherit; font-size: 13px; padding: 0; }
+  @media (prefers-reduced-motion: reduce) { tr.company td:first-child::before { transition: none; } }
   .mix { display: flex; height: 8px; width: 140px; border-radius: 4px; overflow: hidden; background: #eef0f3; margin-left: auto; }
   .mix span { height: 100%; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -341,6 +356,86 @@ $("copyEmails").addEventListener("click", async () => {
   setTimeout(() => { $("copyEmails").textContent = "Copy emails"; }, 1500);
 });
 
+async function copyText(button, text, label) {
+  try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; }
+  catch { button.textContent = "Copy failed"; }
+  setTimeout(() => { button.textContent = label; }, 1500);
+}
+
+async function togglePeople(tr, company, cols) {
+  const next = tr.nextElementSibling;
+  if (tr.getAttribute("aria-expanded") === "true") {
+    if (next && next.classList.contains("people")) next.remove();
+    tr.setAttribute("aria-expanded", "false");
+    return;
+  }
+  tr.setAttribute("aria-expanded", "true");
+  const row = document.createElement("tr");
+  row.className = "people";
+  const td = document.createElement("td");
+  td.colSpan = cols;
+  td.innerHTML = '<div class="people-tools"><span>Loading emails…</span></div>';
+  row.appendChild(td);
+  tr.after(row);
+
+  let data;
+  try {
+    const res = await fetch("/api/contacts/company?name=" + encodeURIComponent(company), { headers: { "X-Admin-Key": key } });
+    data = await res.json();
+    if (!res.ok) throw new Error(data.message || "Could not load emails.");
+  } catch (e) {
+    td.querySelector(".people-tools").textContent = e.message || "Could not load emails.";
+    return;
+  }
+  const all = data.contacts.map((c) => c.email);
+  const usable = data.contacts.filter((c) => c.status !== "FAILED").map((c) => c.email);
+  const tools = td.querySelector(".people-tools");
+  tools.textContent = "";
+  const copyAll = document.createElement("button");
+  copyAll.type = "button";
+  copyAll.textContent = "Copy all emails";
+  copyAll.onclick = (e) => { e.stopPropagation(); copyText(copyAll, all.join(", "), "Copy all emails"); };
+  tools.appendChild(copyAll);
+  if (usable.length !== all.length && usable.length > 0) {
+    const copyOk = document.createElement("button");
+    copyOk.type = "button";
+    copyOk.textContent = "Copy without failed";
+    copyOk.onclick = (e) => { e.stopPropagation(); copyText(copyOk, usable.join(", "), "Copy without failed"); };
+    tools.appendChild(copyOk);
+  }
+  const count = document.createElement("span");
+  count.textContent = `${data.count} ${data.count === 1 ? "person" : "people"}${data.count >= 500 ? "+" : ""}`;
+  tools.appendChild(count);
+
+  const list = document.createElement("ul");
+  list.className = "people-list";
+  data.contacts.forEach((c) => {
+    const li = document.createElement("li");
+    const email = document.createElement("span");
+    email.className = "email";
+    email.textContent = c.email;
+    const badge = document.createElement("span");
+    badge.className = "badge " + (c.status || "");
+    badge.textContent = LABELS[c.status] || c.status || "–";
+    const meta = document.createElement("span");
+    meta.className = "meta";
+    const bits = [];
+    if (c.lastSentAt) bits.push("emailed " + when(c.lastSentAt) + (c.sentCount > 1 ? ` (${c.sentCount}×)` : ""));
+    if (c.status === "RESPONDED" && c.respondedAt) bits.push("replied " + when(c.respondedAt));
+    if (c.status === "FAILED") bits.push([REASONS[c.failReason] || c.failReason, c.failCode].filter(Boolean).join(", "));
+    meta.textContent = bits.join(", ");
+    const one = document.createElement("button");
+    one.type = "button";
+    one.className = "copy-one";
+    one.textContent = "Copy";
+    one.onclick = (e) => { e.stopPropagation(); copyText(one, c.email, "Copy"); };
+    li.append(email, badge, meta, one);
+    list.appendChild(li);
+  });
+  td.appendChild(list);
+  row.addEventListener("click", (e) => e.stopPropagation());
+}
+
 function showError(text) {
   $("error").textContent = text;
   $("error").hidden = false;
@@ -378,6 +473,12 @@ function render(data) {
   rows.textContent = "";
   data.companies.forEach((c) => {
     const tr = document.createElement("tr");
+    tr.className = "company";
+    tr.tabIndex = 0;
+    tr.setAttribute("aria-expanded", "false");
+    tr.title = "Show emails at " + c.companyName;
+    tr.addEventListener("click", () => togglePeople(tr, c.companyName, shown.length + 3));
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); tr.click(); } });
     const name = document.createElement("td");
     name.textContent = c.companyName;
     tr.appendChild(name);
