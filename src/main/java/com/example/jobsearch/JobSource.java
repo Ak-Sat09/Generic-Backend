@@ -7,4 +7,9 @@ interface JobSource {
 
     /** One request. Returns the whole JSON response; jobs are under data.jobs. */
     JsonNode search(JobSearchProperties.Search search);
+
+    /** False when the source cannot be called at all (for example, no API key), so no request is counted. */
+    default boolean configured() {
+        return true;
+    }
 }

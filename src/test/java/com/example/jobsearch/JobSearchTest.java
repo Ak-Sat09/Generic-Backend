@@ -181,6 +181,27 @@ class JobSearchTest {
         assertThat(usage.total).isZero();
     }
 
+    @Test
+    void noKeyMeansNoRequestIsCounted() {
+        FakeUsage usage = new FakeUsage();
+        JobSource notSetUp = new JobSource() {
+            @Override
+            public JsonNode search(JobSearchProperties.Search search) {
+                throw new AssertionError("must not be called");
+            }
+
+            @Override
+            public boolean configured() {
+                return false;
+            }
+        };
+        JobSearchService service = service(new FakeStore(), usage, props(7, 190), notSetUp);
+
+        assertThatThrownBy(() -> service.runOne(new JobSearchProperties.Search("java", false)))
+                .isInstanceOf(JobSearchException.class).hasMessageContaining("not set up");
+        assertThat(usage.total).isZero();
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
 
     private static JsonNode sampleUnchecked() {

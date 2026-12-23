@@ -41,6 +41,9 @@ public class JobSearchService {
         if (search == null || !StringUtils.hasText(search.query())) {
             throw new JobSearchException(HttpStatus.BAD_REQUEST, "Give a search query");
         }
+        if (!source.configured()) {
+            throw new JobSearchException(HttpStatus.SERVICE_UNAVAILABLE, "Job search is not set up (OPENWEBNINJA_API_KEY)");
+        }
         limiter.reserve(); // counted even if the call below fails
         List<Job> jobs = JobParser.jobs(source.search(search), clock.instant());
         int saved = 0;

@@ -28,6 +28,11 @@ class JSearchClient implements JobSource {
     }
 
     @Override
+    public boolean configured() {
+        return StringUtils.hasText(properties.apiKey());
+    }
+
+    @Override
     public JsonNode search(JobSearchProperties.Search search) {
         if (!StringUtils.hasText(properties.apiKey())) {
             throw new JobSearchException(HttpStatus.SERVICE_UNAVAILABLE, "Job search is not set up (OPENWEBNINJA_API_KEY)");
