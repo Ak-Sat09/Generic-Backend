@@ -107,6 +107,7 @@ Other details:
 A page and an API that show every company you wrote to and how many contacts are in each status (SENT, RESPONDED, FAILED).
 
 - **Page:** `https://chronicle-blogs.duckdns.org/contacts`. It asks for the outreach admin key once and can remember it on that device. It has search, filter chips by status, and sort (most replies, most failed, most emails, A–Z).
+- **Strip on top:** for the last 24 hours (or 7 or 30 days): people emailed, delivered, failed, replied and companies. Failed emails are found by the 2 AM check, so today's failures show up the next morning. API: `GET /api/contacts/activity?hours=24` (1 to 720) with the same `X-Admin-Key`.
 - **API:** `GET /api/contacts/companies?q=airtel&status=FAILED,RESPONDED&sort=failed` with the header `X-Admin-Key: <EMAIL_OUTREACH_ADMIN_KEY>`.
   - `q`: company name. Partial words and small typos are fine (`air` finds Airtel, `airtle` finds Airtel).
   - `status`: only companies with at least one contact in these statuses.

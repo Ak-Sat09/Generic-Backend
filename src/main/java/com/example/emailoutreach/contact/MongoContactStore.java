@@ -60,6 +60,30 @@ class MongoContactStore implements ContactStore {
     }
 
     @Override
+    public Activity activitySince(Instant since) {
+        java.util.Date from = java.util.Date.from(since);
+        List<Document> pipeline = List.of(
+                new Document("$match", new Document("lastSentAt", new Document("$gte", from))),
+                new Document("$group", new Document("_id", null)
+                        .append("sent", new Document("$sum", 1))
+                        .append("failed", new Document("$sum", new Document("$cond",
+                                List.of(new Document("$eq", List.of("$status", ContactStatus.FAILED.name())), 1, 0))))
+                        .append("companies", new Document("$addToSet", "$companyName"))));
+        long sent = 0;
+        long failed = 0;
+        long companies = 0;
+        Document row = mongo.getCollection(COLLECTION).aggregate(pipeline).first();
+        if (row != null) {
+            sent = ((Number) row.get("sent")).longValue();
+            failed = ((Number) row.get("failed")).longValue();
+            companies = row.getList("companies", Object.class).stream()
+                    .filter(c -> c instanceof String s && !s.isBlank()).count();
+        }
+        long replied = mongo.getCollection(COLLECTION).countDocuments(new Document("respondedAt", new Document("$gte", from)));
+        return new Activity(sent, sent - failed, failed, replied, companies);
+    }
+
+    @Override
     public List<CompanyCounts> companyCounts(Collection<String> companyNames) {
         Document match = new Document("companyName", companyNames == null
                 ? new Document("$nin", java.util.Arrays.asList(null, ""))

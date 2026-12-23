@@ -30,10 +30,19 @@ import java.util.stream.Collectors;
 class ContactController {
 
     private final CompanySearch search;
+    private final ContactStore store;
+    private final java.time.Clock clock;
     private final byte[] adminKey;
 
-    ContactController(CompanySearch search, EmailOutreachProperties properties) {
+    @org.springframework.beans.factory.annotation.Autowired
+    ContactController(CompanySearch search, ContactStore store, EmailOutreachProperties properties) {
+        this(search, store, properties, java.time.Clock.systemUTC());
+    }
+
+    ContactController(CompanySearch search, ContactStore store, EmailOutreachProperties properties, java.time.Clock clock) {
         this.search = search;
+        this.store = store;
+        this.clock = clock;
         this.adminKey = StringUtils.hasText(properties.adminKey()) ? properties.adminKey().getBytes(StandardCharsets.UTF_8) : null;
     }
 
@@ -71,6 +80,28 @@ class ContactController {
         body.put("count", companies.size());
         body.put("totals", totals);
         body.put("companies", companies);
+        return ResponseEntity.ok(body);
+    }
+
+    /**
+     * GET /api/contacts/activity?hours=24: people emailed, delivered, failed, replied and companies
+     * in the last {@code hours} (1 to 720, default 24).
+     */
+    @GetMapping("/activity")
+    ResponseEntity<Map<String, Object>> activity(@RequestHeader(value = "X-Admin-Key", required = false) String key,
+                                                 @RequestParam(defaultValue = "24") int hours) {
+        requireAdmin(key);
+        int window = Math.max(1, Math.min(hours, 720));
+        java.time.Instant since = clock.instant().minus(java.time.Duration.ofHours(window));
+        ContactStore.Activity a = store.activitySince(since);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("hours", window);
+        body.put("since", since.toString());
+        body.put("sent", a.sent());
+        body.put("delivered", a.delivered());
+        body.put("failed", a.failed());
+        body.put("replied", a.replied());
+        body.put("companies", a.companies());
         return ResponseEntity.ok(body);
     }
 

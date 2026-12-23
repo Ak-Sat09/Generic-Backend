@@ -2,6 +2,10 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.5.1 (2026-12-23)
+
+- Contacts page: strip on top with the last 24 hours, 7 or 30 days: people emailed, delivered, failed, replied, companies.
+
 ## 1.5.0 (2026-12-22)
 
 - Outreach: company search page and API with counts per status, Atlas Search with typo tolerance, filter and sort.

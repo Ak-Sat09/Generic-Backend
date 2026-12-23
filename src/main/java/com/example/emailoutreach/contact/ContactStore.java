@@ -36,6 +36,20 @@ public interface ContactStore {
         }
     }
 
+    /**
+     * What happened since a moment, for the strip on top of the contacts page.
+     *
+     * @param sent      contacts mailed since then (lastSentAt), each counted once
+     * @param delivered of those, not FAILED
+     * @param failed    of those, FAILED (known after the nightly check reads the failure emails)
+     * @param replied   contacts whose first reply came since then
+     * @param companies distinct companies among the contacts mailed since then
+     */
+    record Activity(long sent, long delivered, long failed, long replied, long companies) {
+    }
+
+    Activity activitySince(Instant since);
+
     /** One query for all given emails; keys are the stored emails. */
     Map<String, EmailContact> findByEmails(Collection<String> emails);
 
