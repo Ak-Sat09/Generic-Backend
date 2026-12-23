@@ -84,6 +84,36 @@ class MongoContactStore implements ContactStore {
     }
 
     @Override
+    public List<EmailContact> contactsSince(Instant since, ActivityGroup group, int limit) {
+        Criteria criteria = switch (group) {
+            case SENT -> Criteria.where("lastSentAt").gte(since);
+            case DELIVERED -> Criteria.where("lastSentAt").gte(since).and("status").ne(ContactStatus.FAILED);
+            case FAILED -> Criteria.where("lastSentAt").gte(since).and("status").is(ContactStatus.FAILED);
+            case REPLIED -> Criteria.where("respondedAt").gte(since);
+        };
+        String newest = group == ActivityGroup.REPLIED ? "respondedAt" : "lastSentAt";
+        Query query = Query.query(criteria)
+                .with(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, newest))
+                .limit(limit);
+        return mongo.find(query, EmailContact.class);
+    }
+
+    @Override
+    public List<CompanyActivity> companiesSince(Instant since, int limit) {
+        List<Document> pipeline = List.of(
+                new Document("$match", new Document("lastSentAt", new Document("$gte", java.util.Date.from(since)))
+                        .append("companyName", new Document("$nin", java.util.Arrays.asList(null, "")))),
+                new Document("$group", new Document("_id", "$companyName").append("people", new Document("$sum", 1))),
+                new Document("$sort", new Document("people", -1).append("_id", 1)),
+                new Document("$limit", limit));
+        List<CompanyActivity> result = new ArrayList<>();
+        for (Document row : mongo.getCollection(COLLECTION).aggregate(pipeline)) {
+            result.add(new CompanyActivity(row.getString("_id"), ((Number) row.get("people")).longValue()));
+        }
+        return result;
+    }
+
+    @Override
     public List<CompanyCounts> companyCounts(Collection<String> companyNames) {
         Document match = new Document("companyName", companyNames == null
                 ? new Document("$nin", java.util.Arrays.asList(null, ""))

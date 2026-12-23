@@ -23,7 +23,28 @@
   .strip .period label { font-size: 12px; color: #aab4c3; }
   .strip .period select { background: transparent; color: #fff; border: 0; padding: 2px 0; font-weight: 600; font-size: 15px; cursor: pointer; }
   .strip .period select option { color: var(--ink); }
-  .strip .stat { flex: 1 1 110px; padding: 10px 16px; border-left: 1px solid rgba(255,255,255,.12); }
+  .strip .stat {
+    flex: 1 1 110px; padding: 10px 16px; border: 0; border-left: 1px solid rgba(255,255,255,.12);
+    background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 8px;
+  }
+  .strip .stat:hover { background: rgba(255,255,255,.06); }
+  .strip .stat[aria-expanded="true"] { background: rgba(255,255,255,.14); }
+  .strip .stat:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  .drawer { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: -8px 0 22px; overflow: hidden; }
+  .drawer-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .drawer-head h2 { font-size: 15px; margin: 0; }
+  .drawer-head .tools { display: flex; gap: 8px; }
+  .drawer-head button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+  .drawer-body { max-height: 360px; overflow: auto; }
+  .drawer table td, .drawer table th { padding: 9px 16px; text-align: left; }
+  .drawer td.when { color: var(--muted); font-size: 13px; }
+  .drawer td.reason { color: var(--muted); font-size: 13px; }
+  .drawer tr.pick { cursor: pointer; }
+  .drawer tr.pick:hover td { background: #f7f8fb; }
+  .badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: #eef0f3; }
+  .badge.SENT { background: #e8edff; color: #2c45b8; }
+  .badge.RESPONDED { background: #e3f5ec; color: #17734a; }
+  .badge.FAILED { background: #fdeaea; color: #a52a2a; }
   .strip .stat b { display: block; font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; }
   .strip .stat span { font-size: 12.5px; color: #c3cad6; display: inline-flex; align-items: center; gap: 6px; }
   .strip .stat i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
@@ -103,13 +124,27 @@
         <option value="720">Last 30 days</option>
       </select>
     </div>
-    <div class="stat"><b id="sEmailed">–</b><span>People emailed</span></div>
-    <div class="stat"><b id="sDelivered">–</b><span><i style="background:#aab4c3"></i>Delivered</span></div>
-    <div class="stat"><b id="sFailed">–</b><span><i style="background:var(--failed)"></i>Failed</span></div>
-    <div class="stat"><b id="sReplied">–</b><span><i style="background:var(--responded)"></i>Replied</span></div>
-    <div class="stat"><b id="sCompanies">–</b><span>Companies</span></div>
+    <button type="button" class="stat" data-type="sent" aria-expanded="false"><b id="sEmailed">–</b><span>People emailed</span></button>
+    <button type="button" class="stat" data-type="delivered" aria-expanded="false"><b id="sDelivered">–</b><span><i style="background:#aab4c3"></i>Delivered</span></button>
+    <button type="button" class="stat" data-type="failed" aria-expanded="false"><b id="sFailed">–</b><span><i style="background:var(--failed)"></i>Failed</span></button>
+    <button type="button" class="stat" data-type="replied" aria-expanded="false"><b id="sReplied">–</b><span><i style="background:var(--responded)"></i>Replied</span></button>
+    <button type="button" class="stat" data-type="companies" aria-expanded="false"><b id="sCompanies">–</b><span>Companies</span></button>
   </section>
-  <p class="strip-note">Failed emails are found each night at 2 AM, so today's failures show up the next morning.</p>
+  <p class="strip-note">Click a number to see who it is. Failed emails are found each night at 2 AM, so today's failures show up the next morning.</p>
+
+  <section class="drawer" id="drawer" hidden aria-live="polite">
+    <div class="drawer-head">
+      <h2 id="drawerTitle"></h2>
+      <div class="tools">
+        <button type="button" id="copyEmails">Copy emails</button>
+        <button type="button" id="closeDrawer">Close</button>
+      </div>
+    </div>
+    <div class="drawer-body">
+      <table><thead id="drawerHead"></thead><tbody id="drawerRows"></tbody></table>
+      <div id="drawerEmpty" class="empty" hidden></div>
+    </div>
+  </section>
 
   <div class="controls">
     <label class="search">
@@ -211,6 +246,101 @@ async function loadActivity() {
   } catch { /* the table shows connection errors */ }
 }
 
+const GROUP_TITLES = { sent: "People emailed", delivered: "Delivered", failed: "Failed", replied: "Replied", companies: "Companies emailed" };
+const REASONS = { NOT_FOUND: "Address not found", BLOCKED: "Blocked by their server", FAILED: "Not delivered" };
+let openType = null;
+let drawerEmails = [];
+
+function when(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  return d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function cell(tr, text, cls) {
+  const td = document.createElement("td");
+  if (cls) td.className = cls;
+  td.textContent = text ?? "";
+  tr.appendChild(td);
+  return td;
+}
+
+async function openList(type) {
+  document.querySelectorAll(".strip .stat").forEach((b) => b.setAttribute("aria-expanded", String(b.dataset.type === type)));
+  openType = type;
+  const period = $("hours").selectedOptions[0].textContent.toLowerCase();
+  $("drawer").hidden = false;
+  $("drawerTitle").textContent = `${GROUP_TITLES[type]} in the ${period}`;
+  $("drawerRows").textContent = "";
+  $("drawerHead").textContent = "";
+  $("drawerEmpty").hidden = false;
+  $("drawerEmpty").textContent = "Loading…";
+  let data;
+  try {
+    const res = await fetch(`/api/contacts/activity/list?hours=${$("hours").value}&type=${type}`, { headers: { "X-Admin-Key": key } });
+    data = await res.json();
+    if (!res.ok) throw new Error(data.message || "Could not load the list.");
+  } catch (e) {
+    if (openType === type) $("drawerEmpty").textContent = e.message || "Could not load the list.";
+    return;
+  }
+  if (openType !== type) return;
+  $("drawerTitle").textContent = `${GROUP_TITLES[type]} in the ${period} (${data.count}${data.count >= 500 ? "+" : ""})`;
+  const rows = $("drawerRows");
+  if (type === "companies") {
+    drawerEmails = [];
+    $("copyEmails").hidden = true;
+    $("drawerHead").innerHTML = "<tr><th>Company</th><th>People emailed</th></tr>";
+    data.companies.forEach((c) => {
+      const tr = document.createElement("tr");
+      tr.className = "pick";
+      tr.title = "Show this company in the table below";
+      cell(tr, c.companyName);
+      cell(tr, c.people, "num");
+      tr.onclick = () => { $("q").value = c.companyName; load(); $("q").scrollIntoView({ behavior: "smooth", block: "center" }); };
+      rows.appendChild(tr);
+    });
+  } else {
+    drawerEmails = data.contacts.map((c) => c.email);
+    $("copyEmails").hidden = data.contacts.length === 0;
+    const dateLabel = type === "replied" ? "Replied" : "Last emailed";
+    $("drawerHead").innerHTML = `<tr><th>Email</th><th>Company</th><th>Status</th><th>${dateLabel}</th><th class="hide-sm">Reason</th></tr>`;
+    data.contacts.forEach((c) => {
+      const tr = document.createElement("tr");
+      cell(tr, c.email);
+      cell(tr, c.companyName || "–");
+      const st = cell(tr, "");
+      const badge = document.createElement("span");
+      badge.className = "badge " + (c.status || "");
+      badge.textContent = LABELS[c.status] || c.status || "–";
+      st.appendChild(badge);
+      cell(tr, when(type === "replied" ? c.respondedAt : c.lastSentAt), "when");
+      cell(tr, c.status === "FAILED" ? [REASONS[c.failReason] || c.failReason, c.failCode].filter(Boolean).join(", ") : "", "reason hide-sm");
+      rows.appendChild(tr);
+    });
+  }
+  const empty = (data.contacts || data.companies).length === 0;
+  $("drawerEmpty").hidden = !empty;
+  $("drawerEmpty").textContent = empty ? "Nobody here for this period." : "";
+}
+
+function closeList() {
+  openType = null;
+  $("drawer").hidden = true;
+  document.querySelectorAll(".strip .stat").forEach((b) => b.setAttribute("aria-expanded", "false"));
+}
+
+document.querySelectorAll(".strip .stat").forEach((b) => {
+  b.addEventListener("click", () => (openType === b.dataset.type ? closeList() : openList(b.dataset.type)));
+});
+$("closeDrawer").addEventListener("click", closeList);
+$("copyEmails").addEventListener("click", async () => {
+  const text = drawerEmails.join(", ");
+  try { await navigator.clipboard.writeText(text); $("copyEmails").textContent = "Copied"; }
+  catch { $("copyEmails").textContent = "Copy failed"; }
+  setTimeout(() => { $("copyEmails").textContent = "Copy emails"; }, 1500);
+});
+
 function showError(text) {
   $("error").textContent = text;
   $("error").hidden = false;
@@ -292,7 +422,7 @@ function render(data) {
 
 $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 250); });
 $("sort").addEventListener("change", load);
-$("hours").addEventListener("change", loadActivity);
+$("hours").addEventListener("change", () => { loadActivity(); if (openType) openList(openType); });
 $("lock").addEventListener("click", () => { forgetKey(); showGate(); });
 
 $("gateForm").addEventListener("submit", async (e) => {

@@ -49,4 +49,34 @@ class ContactActivityTest {
         assertThatThrownBy(() -> controller.activity("wrong", 24)).isInstanceOf(OutreachException.class);
         assertThatThrownBy(() -> controller.activity(null, 24)).isInstanceOf(OutreachException.class);
     }
+
+    @Test
+    void listsTheFailedPeopleBehindTheNumber() {
+        EmailContact c = new EmailContact();
+        c.setEmail("prerna.goyal@wipro.com");
+        c.setCompanyName("Wipro");
+        c.setStatus(ContactStatus.FAILED);
+        c.setFailReason("BLOCKED");
+        c.setFailCode("550 5.4.1");
+        when(store.contactsSince(NOW.minus(Duration.ofHours(24)), ContactStore.ActivityGroup.FAILED, ContactController.LIST_LIMIT))
+                .thenReturn(java.util.List.of(c));
+
+        Map<String, Object> body = controller.activityList("secret", 24, "Failed").getBody();
+
+        assertThat(body).containsEntry("count", 1).containsEntry("type", "failed");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> row = ((java.util.List<Map<String, Object>>) body.get("contacts")).get(0);
+        assertThat(row).containsEntry("email", "prerna.goyal@wipro.com").containsEntry("companyName", "Wipro")
+                .containsEntry("status", "FAILED").containsEntry("failReason", "BLOCKED").containsEntry("failCode", "550 5.4.1");
+    }
+
+    @Test
+    void listsCompaniesAndRejectsUnknownTypes() {
+        when(store.companiesSince(NOW.minus(Duration.ofHours(168)), ContactController.LIST_LIMIT))
+                .thenReturn(java.util.List.of(new ContactStore.CompanyActivity("Genpact", 3)));
+
+        assertThat(controller.activityList("secret", 168, "companies").getBody()).containsEntry("count", 1);
+        assertThatThrownBy(() -> controller.activityList("secret", 24, "everything")).isInstanceOf(OutreachException.class);
+        assertThatThrownBy(() -> controller.activityList("wrong", 24, "sent")).isInstanceOf(OutreachException.class);
+    }
 }

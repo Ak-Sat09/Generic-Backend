@@ -105,6 +105,52 @@ class ContactController {
         return ResponseEntity.ok(body);
     }
 
+    static final int LIST_LIMIT = 500;
+
+    /**
+     * GET /api/contacts/activity/list?hours=24&type=failed: the people behind one number of the strip.
+     * type is sent, delivered, failed, replied or companies. At most 500 rows, newest first.
+     */
+    @GetMapping("/activity/list")
+    ResponseEntity<Map<String, Object>> activityList(@RequestHeader(value = "X-Admin-Key", required = false) String key,
+                                                     @RequestParam(defaultValue = "24") int hours,
+                                                     @RequestParam String type) {
+        requireAdmin(key);
+        int window = Math.max(1, Math.min(hours, 720));
+        java.time.Instant since = clock.instant().minus(java.time.Duration.ofHours(window));
+        String t = type.trim().toLowerCase(Locale.ROOT);
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("hours", window);
+        body.put("type", t);
+        if (t.equals("companies")) {
+            List<ContactStore.CompanyActivity> rows = store.companiesSince(since, LIST_LIMIT);
+            body.put("count", rows.size());
+            body.put("companies", rows);
+            return ResponseEntity.ok(body);
+        }
+        ContactStore.ActivityGroup group;
+        try {
+            group = ContactStore.ActivityGroup.valueOf(t.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new OutreachException(HttpStatus.BAD_REQUEST, "type must be sent, delivered, failed, replied or companies");
+        }
+        List<Map<String, Object>> rows = store.contactsSince(since, group, LIST_LIMIT).stream().map(c -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("email", c.getEmail());
+            row.put("companyName", c.getCompanyName());
+            row.put("status", c.getStatus() == null ? null : c.getStatus().name());
+            row.put("lastSentAt", c.getLastSentAt());
+            row.put("respondedAt", c.getRespondedAt());
+            row.put("failReason", c.getFailReason());
+            row.put("failCode", c.getFailCode());
+            return row;
+        }).toList();
+        body.put("count", rows.size());
+        body.put("contacts", rows);
+        return ResponseEntity.ok(body);
+    }
+
     private void requireAdmin(String key) {
         if (adminKey == null) {
             throw new OutreachException(HttpStatus.SERVICE_UNAVAILABLE, "Contacts are not set up (EMAIL_OUTREACH_ADMIN_KEY)");

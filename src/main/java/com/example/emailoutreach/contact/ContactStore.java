@@ -50,6 +50,18 @@ public interface ContactStore {
 
     Activity activitySince(Instant since);
 
+    /** Which contacts behind one number of the activity strip. */
+    enum ActivityGroup { SENT, DELIVERED, FAILED, REPLIED }
+
+    /** The contacts behind one number of {@link #activitySince}, newest first, at most {@code limit}. */
+    List<EmailContact> contactsSince(Instant since, ActivityGroup group, int limit);
+
+    /** Companies mailed since then, with how many people at each were mailed, most first. */
+    record CompanyActivity(String companyName, long people) {
+    }
+
+    List<CompanyActivity> companiesSince(Instant since, int limit);
+
     /** One query for all given emails; keys are the stored emails. */
     Map<String, EmailContact> findByEmails(Collection<String> emails);
 
