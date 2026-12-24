@@ -178,7 +178,7 @@ jobsearch:
   database: ${JOBSEARCH_DB:job_search}
   admin-key: ${JOBSEARCH_ADMIN_KEY:${EMAIL_OUTREACH_ADMIN_KEY:}}
   zone: Asia/Kolkata
-  # free plan is 200 a month: 6 for the 4 AM run + 1 to test by hand each day, never more than 190 a month
+  # free plan is 200 a month: 6 for the 8 AM run + 1 to test by hand each day, never more than 190 a month
   daily-limit: 7
   monthly-limit: 190
   defaults:
@@ -186,8 +186,8 @@ jobsearch:
     num-pages: 1
     date-posted: today
   batches:
-    - name: early-morning
-      cron: "0 0 4 * * *"
+    - name: morning
+      cron: "0 0 8 * * *"
       searches:
         - query: java developer in noida
         - query: java developer in gurgaon

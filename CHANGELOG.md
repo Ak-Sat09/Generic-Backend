@@ -2,6 +2,10 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.6.1 (2026-12-24)
+
+- Job search runs at 8 AM India time instead of 4 AM.
+
 ## 1.6.0 (2026-12-23)
 
 - Daily job search at 4 AM (OpenWeb Ninja JSearch): 6 searches, new jobs saved in job_search.jobs with experience and emails read from the text, duplicates skipped, 7 a day and 190 a month limit kept in MongoDB, admin-key endpoints to list jobs, change status and run one search.
