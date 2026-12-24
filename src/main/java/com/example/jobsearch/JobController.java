@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -23,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -54,10 +56,16 @@ class JobController {
         this.clock = clock;
     }
 
-    /** GET /api/jobs?status=NEW&city=noida&maxExperience=1&hasEmail=true&page=0&size=20 (newest first). */
+    /**
+     * GET /api/jobs?status=NEW&fit=MATCH&javaJob=true&city=noida&maxExperience=1&hasEmail=true&page=0&size=20.
+     * MATCH first, then CHECK, newest first. TOO_SENIOR is hidden unless fit=TOO_SENIOR or includeSenior=true.
+     */
     @GetMapping
     ResponseEntity<Map<String, Object>> list(@RequestHeader(value = "X-Admin-Key", required = false) String key,
                                              @RequestParam(required = false) JobStatus status,
+                                             @RequestParam(required = false) JobFit fit,
+                                             @RequestParam(required = false) Boolean javaJob,
+                                             @RequestParam(defaultValue = "false") boolean includeSenior,
                                              @RequestParam(required = false) String city,
                                              @RequestParam(required = false) Integer maxExperience,
                                              @RequestParam(required = false) Boolean hasEmail,
@@ -66,7 +74,7 @@ class JobController {
         requireAdmin(key);
         int p = Math.max(0, page);
         int s = Math.max(1, Math.min(size, MAX_PAGE_SIZE));
-        JobStore.Page result = store.find(new JobStore.Filter(status, city, maxExperience, hasEmail), p, s);
+        JobStore.Page result = store.find(new JobStore.Filter(status, fits(fit, includeSenior), city, maxExperience, hasEmail, javaJob), p, s);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("page", p);
         body.put("size", s);
@@ -106,6 +114,49 @@ class JobController {
         return ResponseEntity.ok(limiter.usage());
     }
 
+    static java.util.Set<JobFit> fits(JobFit fit, boolean includeSenior) {
+        if (fit != null) return java.util.Set.of(fit);
+        return includeSenior ? java.util.EnumSet.allOf(JobFit.class) : java.util.EnumSet.of(JobFit.MATCH, JobFit.CHECK);
+    }
+
+    /** POST /api/jobs/maintenance/recompute: updates experience, emails, fit and javaJob on saved jobs. No API requests. */
+    @PostMapping("/maintenance/recompute")
+    ResponseEntity<Map<String, Object>> recompute(@RequestHeader(value = "X-Admin-Key", required = false) String key) {
+        requireAdmin(key);
+        return ResponseEntity.ok(Map.of("updated", service.recomputeSaved()));
+    }
+
+    /** GET /api/jobs/maintenance/non-india: saved jobs outside India, to check before deleting. */
+    @GetMapping("/maintenance/non-india")
+    ResponseEntity<Map<String, Object>> nonIndia(@RequestHeader(value = "X-Admin-Key", required = false) String key) {
+        requireAdmin(key);
+        List<Map<String, Object>> rows = service.savedNotInIndia().stream().map(j -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", j.getId());
+            row.put("title", j.getTitle());
+            row.put("companyName", j.getCompanyName());
+            row.put("location", j.getLocation());
+            row.put("country", j.getCountry());
+            row.put("status", j.getStatus());
+            return row;
+        }).toList();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("count", rows.size());
+        body.put("jobs", rows);
+        return ResponseEntity.ok(body);
+    }
+
+    /** DELETE /api/jobs/maintenance/non-india?confirm=true: deletes the jobs listed above. */
+    @DeleteMapping("/maintenance/non-india")
+    ResponseEntity<Map<String, Object>> deleteNonIndia(@RequestHeader(value = "X-Admin-Key", required = false) String key,
+                                                       @RequestParam(defaultValue = "false") boolean confirm) {
+        requireAdmin(key);
+        if (!confirm) {
+            throw new JobSearchException(HttpStatus.BAD_REQUEST, "Add confirm=true to delete; check GET /api/jobs/maintenance/non-india first");
+        }
+        return ResponseEntity.ok(Map.of("deleted", service.deleteSavedNotInIndia()));
+    }
+
     private void requireAdmin(String key) {
         if (adminKey == null) {
             throw new JobSearchException(HttpStatus.SERVICE_UNAVAILABLE, "Jobs are not set up (admin key)");
@@ -130,7 +181,7 @@ class JobController {
         @ExceptionHandler({MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class})
         ResponseEntity<Map<String, String>> badInput(Exception e) {
             return ResponseEntity.badRequest().body(Map.of("message",
-                    "Check your input: status must be NEW, APPLIED or REJECTED, and numbers must be whole numbers."));
+                    "Check your input: status must be NEW, APPLIED or REJECTED, fit must be MATCH, CHECK or TOO_SENIOR, and numbers must be whole numbers."));
         }
     }
 }

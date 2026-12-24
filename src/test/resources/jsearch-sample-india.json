@@ -1,0 +1,20 @@
+{
+  "status": "OK",
+  "data": {
+    "jobs": [
+      { "job_uid": "in-1", "job_title": "Java Fresher", "employer_name": "Acme  Tech", "job_location": "Noida, Uttar Pradesh",
+        "job_country": "IN", "job_is_remote": false, "job_description": "Freshers welcome. Mail careers@acme.in, not privacy@acme.in or no-reply@acme.in.",
+        "job_posted_at_datetime_utc": "2026-12-24T00:00:00.000Z" },
+      { "job_uid": "us-1", "job_title": "Java Developer", "employer_name": "IBM", "job_location": "Chicago, IL",
+        "job_country": "US", "job_description": "0-1 year Java" },
+      { "job_uid": "ae-1", "job_title": "Java Developer", "employer_name": "Gulf Co", "job_location": "Dubai, United Arab Emirates",
+        "job_description": "Java role" },
+      { "job_uid": "unknown-1", "job_title": "Java Intern", "employer_name": "Small Co", "job_location": "Remote",
+        "job_description": "Internship for students" },
+      { "job_uid": "in-2", "job_title": "JAVA  fresher ", "employer_name": "acme tech", "job_location": "Noida",
+        "job_country": "IN", "job_description": "Same job posted again with a new id" },
+      { "job_uid": "in-3", "job_title": "Senior Java Engineer", "employer_name": "Big Corp", "job_location": "Gurugram, Haryana",
+        "job_country": "IN", "job_description": "We are a company with 57 years of profitability." }
+    ]
+  }
+}

@@ -25,7 +25,11 @@ class JobSearchTest {
     private static final Instant NOW = Instant.parse("2026-12-23T22:30:00Z"); // 4 AM India time on the 24th
 
     private static JsonNode sample() throws IOException {
-        try (InputStream in = JobSearchTest.class.getResourceAsStream("/jsearch-sample.json")) {
+        return sample("/jsearch-sample.json");
+    }
+
+    private static JsonNode sample(String file) throws IOException {
+        try (InputStream in = JobSearchTest.class.getResourceAsStream(file)) {
             return new ObjectMapper().readTree(in);
         }
     }
@@ -202,11 +206,195 @@ class JobSearchTest {
         assertThat(usage.total).isZero();
     }
 
+    // ── India only (point 2) ────────────────────────────────────────────────
+
+    @Test
+    void keepsOnlyIndiaJobs() throws IOException {
+        FakeStore store = new FakeStore();
+        JobSearchService service = service(store, new FakeUsage(), props(7, 190), search -> sampleUnchecked("/jsearch-sample-india.json"));
+
+        JobSearchService.Result r = service.runOne(new JobSearchProperties.Search("java fresher in Noida, India", false));
+
+        assertThat(r.notIndia()).isEqualTo(2); // US by job_country, Dubai by location text
+        assertThat(store.jobs).containsKeys("in-1", "unknown-1", "in-3").doesNotContainKeys("us-1", "ae-1");
+        assertThat(IndiaFilter.isIndia(null, "Noida, Uttar Pradesh")).isTrue();
+        assertThat(IndiaFilter.isIndia(null, "Chicago, IL")).isFalse();
+        assertThat(IndiaFilter.isIndia(null, "Chennai, TN")).isTrue();
+        assertThat(IndiaFilter.isIndia(null, "Anywhere")).isTrue();
+        assertThat(IndiaFilter.isIndia(null, null)).isTrue();
+        assertThat(IndiaFilter.isIndia("in", "London")).isTrue();
+        assertThat(IndiaFilter.isIndia("GB", "Bengaluru")).isFalse();
+    }
+
+    // ── experience (point 3) ────────────────────────────────────────────────
+
+    @Test
+    void readsMoreExperienceWordsAndIgnoresCompanyAge() {
+        assertThat(ExperienceParser.parse(null, "more than 3 years in Java")).isEqualTo(new ExperienceParser.Experience(3, null));
+        assertThat(ExperienceParser.parse(null, "at least 3 years with Spring")).isEqualTo(new ExperienceParser.Experience(3, null));
+        assertThat(ExperienceParser.parse(null, "minimum 3 years")).isEqualTo(new ExperienceParser.Experience(3, null));
+        assertThat(ExperienceParser.parse(null, "57 years of profitability. Freshers welcome.")).isEqualTo(new ExperienceParser.Experience(0, 0));
+        assertThat(ExperienceParser.parse(null, "For over 25 years we have served clients.")).isEqualTo(ExperienceParser.Experience.UNKNOWN);
+        assertThat(ExperienceParser.parse(null, "25+ years of excellence. Need 0-1 year Java.")).isEqualTo(new ExperienceParser.Experience(0, 1));
+        assertThat(ExperienceParser.parse(null, "Founded 30 years ago")).isEqualTo(ExperienceParser.Experience.UNKNOWN);
+        assertThat(ExperienceParser.parse(null, "40+ years in the market")).isEqualTo(ExperienceParser.Experience.UNKNOWN);
+    }
+
+    // ── fit (point 4) ───────────────────────────────────────────────────────
+
+    @Test
+    void worksOutFitInOrder() {
+        assertThat(FitClassifier.fit(2, "Java Fresher")).isEqualTo(JobFit.TOO_SENIOR);
+        assertThat(FitClassifier.fit(0, "Sr. Java Developer")).isEqualTo(JobFit.TOO_SENIOR);
+        assertThat(FitClassifier.fit(null, "Team Lead - Java")).isEqualTo(JobFit.TOO_SENIOR);
+        assertThat(FitClassifier.fit(null, "Solution Architect")).isEqualTo(JobFit.TOO_SENIOR);
+        assertThat(FitClassifier.fit(1, "Java Developer")).isEqualTo(JobFit.MATCH);
+        assertThat(FitClassifier.fit(null, "Java Intern")).isEqualTo(JobFit.MATCH);
+        assertThat(FitClassifier.fit(null, "Graduate Engineer Trainee")).isEqualTo(JobFit.MATCH);
+        assertThat(FitClassifier.fit(null, "International Sales Java Developer")).isEqualTo(JobFit.CHECK);
+        assertThat(FitClassifier.fit(null, "Leading Java Developer")).isEqualTo(JobFit.CHECK);
+        assertThat(FitClassifier.fit(null, null)).isEqualTo(JobFit.CHECK);
+        assertThat(JobFit.MATCH.rank()).isLessThan(JobFit.CHECK.rank());
+        assertThat(JobFit.CHECK.rank()).isLessThan(JobFit.TOO_SENIOR.rank());
+    }
+
+    // ── javaJob (point 5) ───────────────────────────────────────────────────
+
+    @Test
+    void javaJobNeedsTheWordJava() {
+        assertThat(FitClassifier.javaJob("Java Developer", null)).isTrue();
+        assertThat(FitClassifier.javaJob("Backend Engineer", "Spring Boot, JAVA 17")).isTrue();
+        assertThat(FitClassifier.javaJob("Java/J2EE Developer", null)).isTrue();
+        assertThat(FitClassifier.javaJob("JavaScript Developer", "React and JavaScript")).isFalse();
+        assertThat(FitClassifier.javaJob(null, null)).isFalse();
+    }
+
+    // ── emails (point 6) ────────────────────────────────────────────────────
+
+    @Test
+    void skipsEmailsThatAreNotHiringContacts() {
+        assertThat(EmailExtractor.find("hr@acme.in, accommodation@acme.in, privacy@acme.in, noreply@acme.in, "
+                + "no-reply@acme.in, support@acme.in, abuse@acme.in, careers@acme.in"))
+                .containsExactly("hr@acme.in", "careers@acme.in");
+    }
+
+    // ── duplicates (point 7) ────────────────────────────────────────────────
+
+    @Test
+    void sameCompanyTitleCityWithinThirtyDaysIsSkipped() throws IOException {
+        FakeStore store = new FakeStore();
+        JobSearchService service = service(store, new FakeUsage(), props(7, 190), search -> sampleUnchecked("/jsearch-sample-india.json"));
+
+        service.runOne(new JobSearchProperties.Search("java fresher", false));
+
+        // "in-2" is "acme tech" + "JAVA  fresher " + "Noida": same as "in-1" once capitals and spaces are ignored
+        assertThat(store.jobs).containsKey("in-1").doesNotContainKey("in-2");
+        assertThat(JobParser.dedupeKey(" Acme  Tech ", "Java Fresher", "Noida, Uttar Pradesh")).isEqualTo("acme tech|java fresher|noida");
+        assertThat(JobParser.dedupeKey(null, "Java", "Noida")).isNull();
+    }
+
+    @Test
+    void sameJobOlderThanThirtyDaysIsSavedAgain() throws IOException {
+        FakeStore store = new FakeStore();
+        Job old = new Job();
+        old.setId("old-1");
+        old.setDedupeKey("acme tech|java fresher|noida");
+        old.setSavedAt(NOW.minus(java.time.Duration.ofDays(31)));
+        store.jobs.put("old-1", old);
+
+        service(store, new FakeUsage(), props(7, 190), search -> sampleUnchecked("/jsearch-sample-india.json"))
+                .runOne(new JobSearchProperties.Search("java fresher", false));
+
+        assertThat(store.jobs).containsKey("in-1");
+    }
+
+    // ── remote unknown (point 8) ────────────────────────────────────────────
+
+    @Test
+    void missingRemoteStaysUnknown() throws IOException {
+        List<Job> jobs = JobParser.jobs(sample("/jsearch-sample-india.json"), NOW);
+        Job noRemoteField = jobs.stream().filter(j -> j.getId().equals("unknown-1")).findFirst().orElseThrow();
+        assertThat(noRemoteField.getRemote()).isNull();
+        assertThat(jobs.get(0).getRemote()).isFalse();
+    }
+
+    // ── job list (point 9) ──────────────────────────────────────────────────
+
+    @Test
+    void listHidesTooSeniorUnlessAsked() {
+        assertThat(JobController.fits(null, false)).containsExactlyInAnyOrder(JobFit.MATCH, JobFit.CHECK);
+        assertThat(JobController.fits(null, true)).containsExactlyInAnyOrder(JobFit.MATCH, JobFit.CHECK, JobFit.TOO_SENIOR);
+        assertThat(JobController.fits(JobFit.TOO_SENIOR, false)).containsExactly(JobFit.TOO_SENIOR);
+
+        FakeStore store = new FakeStore();
+        JobSearchProperties props = props(7, 190);
+        JobController controller = new JobController(store, service(store, new FakeUsage(), props, s -> null),
+                new RequestLimiter(new FakeUsage(), props), props, Clock.fixed(NOW, ZoneOffset.UTC));
+        controller.list("admin", null, null, true, false, null, 1, null, 0, 20);
+        assertThat(store.lastFilter.fits()).doesNotContain(JobFit.TOO_SENIOR);
+        assertThat(store.lastFilter.javaJob()).isTrue();
+        assertThat(store.lastFilter.maxExperience()).isEqualTo(1);
+    }
+
+    @Test
+    void savedJobsGetFitJavaAndRankFromTheirText() throws IOException {
+        List<Job> jobs = JobParser.jobs(sample("/jsearch-sample-india.json"), NOW);
+        Job fresher = jobs.get(0);
+        Job senior = jobs.stream().filter(j -> j.getId().equals("in-3")).findFirst().orElseThrow();
+
+        assertThat(fresher.getFit()).isEqualTo(JobFit.MATCH);
+        assertThat(fresher.getFitRank()).isZero();
+        assertThat(fresher.getJavaJob()).isTrue();
+        assertThat(fresher.getEmails()).containsExactly("careers@acme.in");
+        assertThat(fresher.getCountry()).isEqualTo("IN");
+        assertThat(senior.getFit()).isEqualTo(JobFit.TOO_SENIOR);
+        assertThat(senior.getMinExperience()).isNull(); // "57 years of profitability" is not experience
+    }
+
+    // ── old data (point 10) ─────────────────────────────────────────────────
+
+    @Test
+    void recomputeUpdatesTextFieldsButNeverStatus() {
+        FakeStore store = new FakeStore();
+        Job saved = new Job();
+        saved.setId("old");
+        saved.setTitle("Java Intern");
+        saved.setDescription("0-1 year. Mail hr@acme.in or support@acme.in");
+        saved.setLocation("Noida");
+        saved.setCompanyName("Acme");
+        saved.setStatus(JobStatus.APPLIED);
+        saved.setSavedAt(NOW);
+        store.jobs.put("old", saved);
+        Job abroad = new Job();
+        abroad.setId("abroad");
+        abroad.setLocation("Chicago, IL");
+        abroad.setStatus(JobStatus.NEW);
+        store.jobs.put("abroad", abroad);
+        JobSearchService service = service(store, new FakeUsage(), props(7, 190), s -> null);
+
+        assertThat(service.recomputeSaved()).isEqualTo(2);
+        Job after = store.jobs.get("old");
+        assertThat(after.getStatus()).isEqualTo(JobStatus.APPLIED);
+        assertThat(after.getMinExperience()).isZero();
+        assertThat(after.getMaxExperience()).isEqualTo(1);
+        assertThat(after.getEmails()).containsExactly("hr@acme.in");
+        assertThat(after.getFit()).isEqualTo(JobFit.MATCH);
+        assertThat(after.getJavaJob()).isTrue();
+
+        assertThat(service.savedNotInIndia()).extracting(Job::getId).containsExactly("abroad");
+        assertThat(service.deleteSavedNotInIndia()).isEqualTo(1);
+        assertThat(store.jobs).containsOnlyKeys("old");
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
 
     private static JsonNode sampleUnchecked() {
+        return sampleUnchecked("/jsearch-sample.json");
+    }
+
+    private static JsonNode sampleUnchecked(String file) {
         try {
-            return sample();
+            return sample(file);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -227,8 +415,33 @@ class JobSearchTest {
         }
 
         @Override
+        public boolean existsSimilarSince(String dedupeKey, Instant since) {
+            return jobs.values().stream().anyMatch(j -> dedupeKey.equals(j.getDedupeKey()) && !j.getSavedAt().isBefore(since));
+        }
+
+        @Override
         public Page find(Filter filter, int page, int size) {
+            lastFilter = filter;
             return new Page(new ArrayList<>(jobs.values()), jobs.size());
+        }
+
+        Filter lastFilter;
+
+        @Override
+        public List<Job> all() {
+            return new ArrayList<>(jobs.values());
+        }
+
+        @Override
+        public void updateDerived(Job job) {
+            jobs.put(job.getId(), job);
+        }
+
+        @Override
+        public long deleteByIds(List<String> ids) {
+            long n = 0;
+            for (String id : ids) if (jobs.remove(id) != null) n++;
+            return n;
         }
 
         @Override

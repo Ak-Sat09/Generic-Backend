@@ -26,6 +26,8 @@ public class Job {
     private String title;
     private String companyName;
     private String location;
+    /** job_country, upper case ("IN"); null when JSearch did not say. */
+    private String country;
     private String jobType;
     private Boolean remote;
     private String description;
@@ -39,6 +41,14 @@ public class Job {
     private Integer maxExperience;
     /** Email IDs found in the job text; empty when none. */
     private List<String> emails = new ArrayList<>();
+    /** MATCH, CHECK or TOO_SENIOR, from experience and title. */
+    private JobFit fit;
+    /** {@link JobFit#rank()}, so the list can show MATCH, then CHECK, then TOO_SENIOR. */
+    private Integer fitRank;
+    /** True when the title or text has the word Java (JavaScript alone does not count). */
+    private Boolean javaJob;
+    /** company|title|city in lower case with single spaces; finds the same job posted again under a new id. */
+    private String dedupeKey;
     private JobStatus status = JobStatus.NEW;
     private Instant savedAt;
     /** When you last changed the status; null until then. */

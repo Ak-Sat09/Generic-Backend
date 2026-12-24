@@ -2,6 +2,10 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.7.0 (2026-12-24)
+
+- Job search: fresher and internship searches at 4 AM, India jobs only, fit (MATCH / CHECK / TOO_SENIOR) and javaJob, better experience reading (ignores company age), skips noreply/support/privacy emails, skips the same company + title + city within 30 days, list shows MATCH then CHECK and hides TOO_SENIOR, maintenance endpoints to update old jobs and remove non-India ones. Daily limit back to 6.
+
 ## 1.6.1 (2026-12-24)
 
 - Job search runs at 8 AM India time instead of 4 AM.

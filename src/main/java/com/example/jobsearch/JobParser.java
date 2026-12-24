@@ -35,6 +35,8 @@ final class JobParser {
         job.setTitle(text(n, "job_title"));
         job.setCompanyName(text(n, "employer_name"));
         job.setLocation(text(n, "job_location"));
+        String country = text(n, "job_country");
+        job.setCountry(country == null ? null : country.toUpperCase(java.util.Locale.ROOT));
         job.setJobType(text(n, "job_employment_type"));
         JsonNode remote = n.get("job_is_remote");
         job.setRemote(remote == null || remote.isNull() ? null : remote.asBoolean());
@@ -44,13 +46,42 @@ final class JobParser {
         job.setPlatform(Job.PLATFORM_JSEARCH);
         job.setPostedAt(instant(text(n, "job_posted_at_datetime_utc")));
 
+        enrich(job);
+        job.setStatus(JobStatus.NEW);
+        job.setSavedAt(now);
+        return job;
+    }
+
+    /**
+     * Fills everything worked out from the job's own text: experience, emails, fit, javaJob and dedupeKey.
+     * Also used to update jobs saved before these fields existed. Never touches status.
+     */
+    static void enrich(Job job) {
         ExperienceParser.Experience exp = ExperienceParser.parse(job.getTitle(), job.getDescription());
         job.setMinExperience(exp.min());
         job.setMaxExperience(exp.max());
         job.setEmails(EmailExtractor.find(job.getDescription()));
-        job.setStatus(JobStatus.NEW);
-        job.setSavedAt(now);
-        return job;
+        JobFit fit = FitClassifier.fit(exp.min(), job.getTitle());
+        job.setFit(fit);
+        job.setFitRank(fit.rank());
+        job.setJavaJob(FitClassifier.javaJob(job.getTitle(), job.getDescription()));
+        job.setDedupeKey(dedupeKey(job.getCompanyName(), job.getTitle(), job.getLocation()));
+    }
+
+    /** "Acme  Tech|Java Developer|Noida, Uttar Pradesh" becomes "acme tech|java developer|noida"; null without company or title. */
+    static String dedupeKey(String company, String title, String location) {
+        String c = normal(company);
+        String t = normal(title);
+        if (c == null || t == null) return null;
+        String city = location == null ? "" : location.split(",", 2)[0];
+        String l = normal(city);
+        return c + "|" + t + "|" + (l == null ? "" : l);
+    }
+
+    private static String normal(String value) {
+        if (value == null) return null;
+        String s = value.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+        return s.isEmpty() ? null : s;
     }
 
     private static String text(JsonNode node, String field) {

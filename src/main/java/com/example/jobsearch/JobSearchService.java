@@ -11,13 +11,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Runs searches: count the request first, call JSearch once (no retries), save only new jobs.
+ * Runs searches: count the request first, call JSearch once (no retries), keep India jobs only, and save
+ * only jobs that are new (new id, and not the same company + title + city in the last 30 days).
  * In a batch, one failed search is logged and the next one still runs.
  */
 @Service
 public class JobSearchService {
 
     private static final Logger log = LoggerFactory.getLogger(JobSearchService.class);
+    static final java.time.Duration SAME_JOB_WINDOW = java.time.Duration.ofDays(30);
 
     private final JobSource source;
     private final JobStore store;
@@ -45,13 +47,23 @@ public class JobSearchService {
             throw new JobSearchException(HttpStatus.SERVICE_UNAVAILABLE, "Job search is not set up (OPENWEBNINJA_API_KEY)");
         }
         limiter.reserve(); // counted even if the call below fails
-        List<Job> jobs = JobParser.jobs(source.search(search), clock.instant());
+        java.time.Instant now = clock.instant();
+        List<Job> jobs = JobParser.jobs(source.search(search), now);
         int saved = 0;
+        int notIndia = 0;
         for (Job job : jobs) {
+            if (!IndiaFilter.isIndia(job.getCountry(), job.getLocation())) {
+                notIndia++;
+                continue;
+            }
+            if (job.getDedupeKey() != null && store.existsSimilarSince(job.getDedupeKey(), now.minus(SAME_JOB_WINDOW))) {
+                continue;
+            }
             if (store.insertIfAbsent(job)) saved++;
         }
-        Result result = new Result(search.query(), jobs.size(), saved, jobs.size() - saved, null);
-        log.info("Job search '{}': found {}, new {}, already saved {}", result.query(), result.found(), result.saved(), result.skipped());
+        Result result = new Result(search.query(), jobs.size(), saved, jobs.size() - saved - notIndia, notIndia, null);
+        log.info("Job search '{}': found {}, new {}, already saved {}, not in India {}",
+                result.query(), result.found(), result.saved(), result.skipped(), result.notIndia());
         return result;
     }
 
@@ -63,10 +75,10 @@ public class JobSearchService {
                 results.add(runOne(search));
             } catch (JobSearchException e) {
                 log.warn("Job search '{}' failed: {}", search.query(), e.getMessage());
-                results.add(new Result(search.query(), 0, 0, 0, e.getMessage()));
+                results.add(new Result(search.query(), 0, 0, 0, 0, e.getMessage()));
             } catch (RuntimeException e) {
                 log.error("Job search '{}' failed unexpectedly: {}", search.query(), e.toString());
-                results.add(new Result(search.query(), 0, 0, 0, "Unexpected error"));
+                results.add(new Result(search.query(), 0, 0, 0, 0, "Unexpected error"));
             }
         }
         int saved = results.stream().mapToInt(Result::saved).sum();
@@ -75,7 +87,37 @@ public class JobSearchService {
         return results;
     }
 
-    /** @param error null when the search worked */
-    public record Result(String query, int found, int saved, int skipped, String error) {
+    // ── one-off maintenance of saved jobs (uses no API requests, never changes status) ──
+
+    /** Re-reads experience, emails, fit and javaJob for every saved job. @return jobs updated */
+    public int recomputeSaved() {
+        int updated = 0;
+        for (Job job : store.all()) {
+            JobParser.enrich(job);
+            store.updateDerived(job);
+            updated++;
+        }
+        log.info("Recomputed {} saved jobs", updated);
+        return updated;
+    }
+
+    /** Saved jobs that are not in India (by country, or by location when the country was not saved). */
+    public List<Job> savedNotInIndia() {
+        return store.all().stream().filter(j -> !IndiaFilter.isIndia(j.getCountry(), j.getLocation())).toList();
+    }
+
+    public long deleteSavedNotInIndia() {
+        List<String> ids = savedNotInIndia().stream().map(Job::getId).toList();
+        long deleted = store.deleteByIds(ids);
+        log.info("Deleted {} saved jobs outside India", deleted);
+        return deleted;
+    }
+
+    /**
+     * @param skipped  already saved (same id, or same company + title + city in the last 30 days)
+     * @param notIndia skipped because the job is outside India
+     * @param error    null when the search worked
+     */
+    public record Result(String query, int found, int saved, int skipped, int notIndia, String error) {
     }
 }

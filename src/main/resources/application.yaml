@@ -178,21 +178,21 @@ jobsearch:
   database: ${JOBSEARCH_DB:job_search}
   admin-key: ${JOBSEARCH_ADMIN_KEY:${EMAIL_OUTREACH_ADMIN_KEY:}}
   zone: Asia/Kolkata
-  # free plan is 200 a month: 6 for the 8 AM run + 1 to test by hand each day, never more than 190 a month
-  daily-limit: 7
+  # free plan is 200 a month: 6 searches at 4 AM, never more than 190 a month
+  daily-limit: 6
   monthly-limit: 190
   defaults:
     country: in
     num-pages: 1
     date-posted: today
   batches:
-    - name: morning
-      cron: "0 0 8 * * *"
+    - name: early-morning
+      cron: "0 0 4 * * *"
       searches:
-        - query: java developer in noida
-        - query: java developer in gurgaon
-        - query: java developer in delhi
-        - query: spring boot developer
+        - query: java fresher in Noida, India
+        - query: java fresher in Gurgaon, India
+        - query: java fresher in New Delhi, India
+        - query: java developer fresher
           work-from-home: true
-        - query: java fresher in noida
-        - query: java fresher in gurgaon
+        - query: java internship in Noida, India
+        - query: java internship in Gurgaon, India

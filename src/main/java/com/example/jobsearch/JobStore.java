@@ -1,6 +1,9 @@
 package com.example.jobsearch;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Persistence for saved jobs. */
 interface JobStore {
@@ -8,19 +11,33 @@ interface JobStore {
     /** Saves the job only if its id is new. An existing job is never changed. @return true when saved */
     boolean insertIfAbsent(Job job);
 
+    /** True when a job with the same company + title + city was saved at or after {@code since}. */
+    boolean existsSimilarSince(String dedupeKey, Instant since);
+
+    /** Saved jobs: MATCH first, then CHECK, then TOO_SENIOR, newest first within each. */
     Page find(Filter filter, int page, int size);
 
     /** @return the updated job, or empty if no job has that id */
-    Optional<Job> setStatus(String id, JobStatus status, java.time.Instant now);
+    Optional<Job> setStatus(String id, JobStatus status, Instant now);
+
+    /** Every saved job (for one-off maintenance). */
+    List<Job> all();
+
+    /** Writes experience, emails, fit, fitRank, javaJob and dedupeKey of a saved job; nothing else. */
+    void updateDerived(Job job);
+
+    long deleteByIds(List<String> ids);
 
     /**
+     * @param fits          only these fits (a job saved before fit existed counts as CHECK)
      * @param city          part of the location, case-insensitive
      * @param maxExperience jobs that ask for at most this many years; jobs that don't say are included
      * @param hasEmail      true: only jobs with an email; false: only without; null: both
+     * @param javaJob       true: only Java jobs; false: only others; null: both
      */
-    record Filter(JobStatus status, String city, Integer maxExperience, Boolean hasEmail) {
+    record Filter(JobStatus status, Set<JobFit> fits, String city, Integer maxExperience, Boolean hasEmail, Boolean javaJob) {
     }
 
-    record Page(java.util.List<Job> jobs, long total) {
+    record Page(List<Job> jobs, long total) {
     }
 }

@@ -185,24 +185,33 @@ Without the secrets, the deploy run is skipped with a warning. Server settings s
 
 ## Daily job search (package `jobsearch`)
 
-Every day at **8 AM India time** the app runs 6 job searches on OpenWeb Ninja JSearch and saves new jobs in MongoDB.
+Every day at **4 AM India time** the app runs 6 job searches for someone with less than a year of experience, and saves new **India** jobs in MongoDB.
 
-- **Searches and time:** in `application.yaml` under `jobsearch.batches` (java developer in noida, gurgaon, delhi; spring boot developer with work from home; java fresher in noida, gurgaon). Add a batch with its own `cron` to run at another time. Each search uses `country=in`, `num_pages=1`, `date_posted=today` (`jobsearch.defaults`).
-- **API key:** only from the `OPENWEBNINJA_API_KEY` environment variable, sent in the `x-api-key` header. It never appears in code, logs or error messages. Without it, searches are skipped with "not set up".
-- **Request limit (free plan is 200 a month):** at most **7 a day** (6 for the 8 AM run + 1 to test by hand) and **190 a month**. A request is counted **before** it is sent, so failed calls count too. There are no automatic retries. Counts are in `job_search.request_usage` (one document per month), so a restart never resets them. If one search fails, it is logged and the next one runs.
-- **Storage:** database `job_search` (`JOBSEARCH_DB`), collection `jobs`, `_id` = `job_uid` (or `job_id` when missing). Fields: title, companyName, location, jobType, remote, description, applyLink, source, platform (`JSEARCH`), postedAt, minExperience, maxExperience, emails, status (`NEW` / `APPLIED` / `REJECTED`, default NEW), savedAt, statusChangedAt.
-- **Duplicates:** a job whose id is already saved is skipped and never overwritten, so your APPLIED status stays.
-- **Experience:** read from the job title and text. "0-1 year" gives 0 to 1, "1 to 3 years" gives 1 to 3, "3+ years" gives 3 and up, "minimum 2 years" gives 2 and up, "fresher" gives 0 to 0. Nothing written gives null for both, and the job is still saved. Only numbers followed by "year"/"yr" count, so salaries like "3-5 LPA" are ignored.
-- **Emails:** every email ID in the job text, lower case, no duplicates. File names like `logo@2x.png` and placeholder domains are skipped.
+- **Searches** (in `application.yaml` under `jobsearch.batches`, each with `country=in`, `num_pages=1`, `date_posted=today`): java fresher in Noida, Gurgaon and New Delhi; java developer fresher (work from home); java internship in Noida and Gurgaon.
+- **API key:** only from the `OPENWEBNINJA_API_KEY` environment variable, sent in the `x-api-key` header. It never appears in code, logs or error messages. Without it, searches are skipped and no request is counted.
+- **Request limit (free plan is 200 a month):** at most **6 a day** and **190 a month**, counted in `job_search.request_usage` **before** each call (failed calls count too, no retries, restarts don't reset it). A search by hand uses one of the 6. If one search fails, the next one still runs.
+- **India only:** a job is skipped when `job_country` is not `IN`. When there is no country, the location text decides (an Indian city or state keeps it; another country or a US state code like "Chicago, IL" skips it). When unsure, the job is kept.
+- **Storage:** database `job_search`, collection `jobs`, `_id` = `job_uid` (or `job_id`). Fields: title, companyName, location, country, jobType, remote (null when JSearch doesn't say), description, applyLink, source, platform (`JSEARCH`), postedAt, minExperience, maxExperience, emails, fit, fitRank, javaJob, dedupeKey, status (`NEW` / `APPLIED` / `REJECTED`), savedAt, statusChangedAt.
+- **Duplicates:** skipped when the id is already saved, or when the same company + title + city was saved in the last 30 days (capitals and extra spaces ignored; city is the part of the location before the first comma). A saved job is never overwritten, so its status stays.
+- **Experience:** "0-1 year" gives 0 to 1; "3+ years", "more than 3 years", "minimum 3 years", "at least 3 years" give 3 and up; "fresher" gives 0 to 0; nothing gives null. A company's age ("57 years of profitability", "for over 25 years", "since 1998") and numbers above 15 are ignored, and salaries like "3-5 LPA" never count.
+- **Fit** (checked in this order, whole words only, so "international" is not "intern"):
+  - `TOO_SENIOR`: asks for 2+ years, or the title has Senior, Sr, Lead, Manager, Architect or Principal.
+  - `MATCH`: asks for 0 or 1 year, or the title has fresher, intern, internship, trainee or graduate.
+  - `CHECK`: everything else.
+- **javaJob:** true when the title or text has the word Java ("JavaScript" alone does not count).
+- **Emails:** every email ID in the job text, lower case, no duplicates. Skips file names like `logo@2x.png`, placeholder domains, and addresses with accommodation, privacy, noreply, no-reply, support or abuse.
 
 **Endpoints** (header `X-Admin-Key`, the same key as `/contacts`; `JOBSEARCH_ADMIN_KEY` can set a different one):
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/api/jobs?status=NEW&city=noida&maxExperience=1&hasEmail=true&page=0&size=20` | saved jobs, newest first. `maxExperience` keeps jobs that ask for at most that many years, plus jobs that don't say. `size` is at most 100. |
+| GET | `/api/jobs?status=NEW&fit=MATCH&javaJob=true&city=noida&maxExperience=1&hasEmail=true&page=0&size=20` | saved jobs: MATCH first, then CHECK, newest first. TOO_SENIOR is hidden unless `fit=TOO_SENIOR` or `includeSenior=true`. `maxExperience` keeps jobs that ask for at most that many years, plus jobs that don't say. `size` is at most 100. |
 | PATCH | `/api/jobs/{id}/status` | body `{"status":"APPLIED"}` |
 | POST | `/api/jobs/search/run` | body `{"query":"java developer in noida","workFromHome":false}`. Runs one search now; uses 1 request and follows the limits. |
 | GET | `/api/jobs/usage` | requests used today and this month |
+| POST | `/api/jobs/maintenance/recompute` | updates experience, emails, fit and javaJob on saved jobs from their saved text. No API requests, status never changes. |
+| GET | `/api/jobs/maintenance/non-india` | saved jobs outside India (by country, or by location for jobs saved before the country was stored) |
+| DELETE | `/api/jobs/maintenance/non-india?confirm=true` | deletes exactly the jobs the GET lists |
 
 **Server setup:**
 
