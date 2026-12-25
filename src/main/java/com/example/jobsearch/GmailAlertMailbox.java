@@ -25,13 +25,15 @@ import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
+import java.util.Set;
 
 /**
- * Gmail over IMAP, read only, same login as the reply checker. Searches "All Mail" on the server by sender, so only
- * job alert mails are downloaded. Never marks anything as read.
+ * Gmail over IMAP, read only, same login as the reply checker. Searches All Mail, Spam and Bin on the server by
+ * sender, so only job alert mails are downloaded. Never marks anything as read, moves or deletes anything.
  */
 @Component
 class GmailAlertMailbox implements AlertMailbox {
@@ -61,36 +63,35 @@ class GmailAlertMailbox implements AlertMailbox {
         props.put("mail.imaps.connectiontimeout", "10000");
         props.put("mail.imaps.timeout", "60000");
         Store store = null;
-        Folder folder = null;
         try {
             store = jakarta.mail.Session.getInstance(props).getStore("imaps");
             store.connect(gmail.host(), gmail.port(), gmail.username(), gmail.appPassword());
-            folder = allMail(store);
-            folder.open(Folder.READ_ONLY);
             SearchTerm[] from = senders.stream().map(FromStringTerm::new).toArray(SearchTerm[]::new);
             // IMAP SINCE works on whole days, so the exact time is checked below
-            Message[] found = folder.search(new AndTerm(new ReceivedDateTerm(ComparisonTerm.GE, Date.from(since)), new OrTerm(from)));
+            SearchTerm term = new AndTerm(new ReceivedDateTerm(ComparisonTerm.GE, Date.from(since)), new OrTerm(from));
             List<AlertMail> mails = new ArrayList<>();
-            for (int i = found.length - 1; i >= 0 && mails.size() < MAX_MAILS; i--) {
-                Message m = found[i];
-                Date received = m.getReceivedDate();
-                Instant at = received == null ? Instant.now() : received.toInstant();
-                if (at.isBefore(since)) continue;
+            Set<String> seen = new HashSet<>();
+            for (Folder folder : folders(store)) {
+                if (mails.size() >= MAX_MAILS) break;
+                int before = mails.size();
                 try {
-                    String[] body = new String[2]; // html, plain
-                    readBody(m, body, 0);
-                    mails.add(new AlertMail(firstAddress(m.getFrom()), m.getSubject(), at, body[0], body[1]));
-                } catch (MessagingException | IOException | RuntimeException e) {
-                    log.warn("Could not read a job alert mail: {}", e.getMessage());
+                    folder.open(Folder.READ_ONLY);
+                    Message[] found = folder.search(term);
+                    for (int i = found.length - 1; i >= 0 && mails.size() < MAX_MAILS; i--) {
+                        read(found[i], since, seen).ifPresent(mails::add);
+                    }
+                } catch (MessagingException e) {
+                    log.warn("Job alerts: could not read Gmail folder {}: {}", folder.getFullName(), e.getMessage());
+                } finally {
+                    close(folder);
                 }
+                log.info("Job alerts: {} mails in {} since {}", mails.size() - before, folder.getFullName(), since);
             }
-            log.info("Job alerts: {} mails in Gmail since {}", mails.size(), since);
             return mails;
         } catch (MessagingException e) {
             throw new IllegalStateException("Could not read job alert mails from Gmail: " + e.getMessage(), e);
         } finally {
             try {
-                if (folder != null && folder.isOpen()) folder.close(false);
                 if (store != null && store.isConnected()) store.close();
             } catch (MessagingException e) {
                 log.debug("Closing Gmail failed", e);
@@ -98,16 +99,52 @@ class GmailAlertMailbox implements AlertMailbox {
         }
     }
 
-    /** "All Mail" found by its \All flag, so it works whatever language the account uses. */
-    private static Folder allMail(Store store) throws MessagingException {
+    private static java.util.Optional<AlertMail> read(Message m, Instant since, Set<String> seen) {
+        try {
+            Date received = m.getReceivedDate();
+            Instant at = received == null ? Instant.now() : received.toInstant();
+            if (at.isBefore(since)) return java.util.Optional.empty();
+            String[] ids = m.getHeader("Message-ID");
+            if (ids != null && ids.length > 0 && !seen.add(ids[0])) return java.util.Optional.empty(); // same mail in two folders
+            String[] body = new String[2]; // html, plain
+            readBody(m, body, 0);
+            return java.util.Optional.of(new AlertMail(firstAddress(m.getFrom()), m.getSubject(), at, body[0], body[1]));
+        } catch (MessagingException | IOException | RuntimeException e) {
+            log.warn("Could not read a job alert mail: {}", e.getMessage());
+            return java.util.Optional.empty();
+        }
+    }
+
+    private static void close(Folder folder) {
+        try {
+            if (folder.isOpen()) folder.close(false);
+        } catch (MessagingException e) {
+            log.debug("Closing a Gmail folder failed", e);
+        }
+    }
+
+    /**
+     * All Mail (inbox, tabs, labels, archive), Spam and Bin, found by their IMAP flags (\All, \Junk, \Trash) so it
+     * works whatever language the account uses. Gmail keeps Spam and Bin out of All Mail, so all three are read.
+     */
+    static List<Folder> folders(Store store) throws MessagingException {
+        Folder all = null;
+        Folder spam = null;
+        Folder bin = null;
         for (Folder f : store.getDefaultFolder().list("*")) {
             if (f instanceof IMAPFolder imap) {
                 for (String attribute : imap.getAttributes()) {
-                    if ("\\All".equalsIgnoreCase(attribute)) return f;
+                    if ("\\All".equalsIgnoreCase(attribute)) all = f;
+                    else if ("\\Junk".equalsIgnoreCase(attribute)) spam = f;
+                    else if ("\\Trash".equalsIgnoreCase(attribute)) bin = f;
                 }
             }
         }
-        return store.getFolder("INBOX");
+        List<Folder> folders = new ArrayList<>();
+        folders.add(all != null ? all : store.getFolder("INBOX"));
+        if (spam != null) folders.add(spam);
+        if (bin != null) folders.add(bin);
+        return folders;
     }
 
     private static void readBody(Part part, String[] body, int depth) throws MessagingException, IOException {

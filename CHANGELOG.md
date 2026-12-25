@@ -2,6 +2,10 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.9.1 (2026-12-25)
+
+- Job alert mails are now also read from Gmail's Spam and Bin, not only All Mail. Still read only.
+
 ## 1.9.0 (2026-12-25)
 
 - Job alert mails: every day at 7 AM India time, reads Hirist, Indeed, Glassdoor, LinkedIn and Naukri job alert mails from Gmail (last 26 hours) and saves each job in `jobs` with `platform` EMAIL_ALERT and `source` the platform name. Same rules as the job search: India only, never overwrites a saved job, skips the same company + title + city within 30 days. Hirist job pages are opened for the full description (at most 40 a run). No paid API, no limit on alerts.
