@@ -113,6 +113,20 @@ class MongoJobStore implements JobStore {
         return mongo.remove(Query.query(Criteria.where("_id").in(ids)), Job.class).getDeletedCount();
     }
 
+    @Override
+    public List<Job> coldEmailCandidates(Instant since) {
+        return mongo.find(Query.query(Criteria.where("savedAt").gte(since)
+                .and("emails.0").exists(true)
+                .and("javaJob").is(true)
+                .and("coldEmailedAt").exists(false)), Job.class);
+    }
+
+    @Override
+    public void markColdEmailed(String id, List<String> to, Instant at) {
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(id)),
+                new Update().set("coldEmailedAt", at).set("coldEmailedTo", to), Job.class);
+    }
+
     /** Created on first save, not at startup, so the app starts even if the database is slow. */
     private void ensureIndexes() {
         if (indexesReady) return;

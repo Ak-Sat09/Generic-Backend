@@ -2,6 +2,12 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.8.0 (2026-12-25)
+
+- Cold email: every day at 9 AM India time, emails the Java jobs saved in the last 24 hours that have an email. Template 1 for MATCH jobs, Template 2 (asks about junior roles) for CHECK and TOO_SENIOR. Same person at most once in 7 days; skips FAILED and RESPONDED contacts and accommodation/privacy inboxes. Each send is recorded in `email_contacts`, and the job gets `coldEmailedAt` and `coldEmailedTo`.
+- Link tracking: the five links in the email go through `chronicle09.vercel.app/r/<token>`. Each click is saved in `email_link_clicks` (scanner clicks marked as bots). The contacts page shows which links a person opened.
+- `POST /api/cold-email/run?dryRun=true` shows who would get an email without sending.
+
 ## 1.7.0 (2026-12-24)
 
 - Job search: fresher and internship searches at 4 AM, India jobs only, fit (MATCH / CHECK / TOO_SENIOR) and javaJob, better experience reading (ignores company age), skips noreply/support/privacy emails, skips the same company + title + city within 30 days, list shows MATCH then CHECK and hides TOO_SENIOR, maintenance endpoints to update old jobs and remove non-India ones. Daily limit back to 6.

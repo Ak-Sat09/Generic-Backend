@@ -438,6 +438,19 @@ class JobSearchTest {
         }
 
         @Override
+        public List<Job> coldEmailCandidates(Instant since) {
+            return jobs.values().stream().filter(j -> !j.getSavedAt().isBefore(since) && !j.getEmails().isEmpty()
+                    && Boolean.TRUE.equals(j.getJavaJob()) && j.getColdEmailedAt() == null).toList();
+        }
+
+        @Override
+        public void markColdEmailed(String id, List<String> to, Instant at) {
+            Job j = jobs.get(id);
+            j.setColdEmailedAt(at);
+            j.setColdEmailedTo(to);
+        }
+
+        @Override
         public long deleteByIds(List<String> ids) {
             long n = 0;
             for (String id : ids) if (jobs.remove(id) != null) n++;

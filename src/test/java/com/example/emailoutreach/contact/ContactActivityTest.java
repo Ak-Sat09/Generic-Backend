@@ -23,7 +23,8 @@ class ContactActivityTest {
     private final ContactStore store = mock(ContactStore.class);
     private final EmailOutreachProperties props = new EmailOutreachProperties("email_outreach", null, null, null, "secret");
     private final ContactController controller =
-            new ContactController(new CompanySearch(store), store, props, Clock.fixed(NOW, ZoneOffset.UTC));
+            new ContactController(new CompanySearch(store), store, emails -> Map.of("hr@wipro.com", java.util.Set.of("RESUME")), props,
+                    Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void lastTwentyFourHoursByDefault() {
@@ -94,7 +95,8 @@ class ContactActivityTest {
         assertThat(body).containsEntry("companyName", "Wipro").containsEntry("count", 1);
         @SuppressWarnings("unchecked")
         Map<String, Object> row = ((java.util.List<Map<String, Object>>) body.get("contacts")).get(0);
-        assertThat(row).containsEntry("email", "hr@wipro.com").containsEntry("status", "SENT").containsEntry("sentCount", 2);
+        assertThat(row).containsEntry("email", "hr@wipro.com").containsEntry("status", "SENT").containsEntry("sentCount", 2)
+                .containsEntry("clicked", java.util.Set.of("RESUME"));
         assertThatThrownBy(() -> controller.company("secret", " ")).isInstanceOf(OutreachException.class);
         assertThatThrownBy(() -> controller.company("wrong", "Wipro")).isInstanceOf(OutreachException.class);
     }

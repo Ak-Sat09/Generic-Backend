@@ -149,4 +149,10 @@ class UnifiedBackendApplicationTests {
         mvc.perform(post("/api/jobs/search/run").contentType("application/json").content("{\"query\":\"java\"}"))
                 .andExpect(result -> org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus()).isIn(401, 503));
     }
+
+    @Test
+    void coldEmailRunNeedsTheKey() throws Exception {
+        mvc.perform(post("/api/cold-email/run").header("X-Admin-Key", "wrong"))
+                .andExpect(result -> org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus()).isIn(401, 503));
+    }
 }

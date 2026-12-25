@@ -223,6 +223,26 @@ sudo systemctl daemon-reload && sudo systemctl restart chronicle-backend
 
 To turn the daily run off without a deploy, add `Environment="JOBSEARCH_ENABLED=false"`.
 
+## Daily cold email (package `coldemail`)
+
+- **When:** every day at 9 AM India time. It takes the Java jobs saved in the last 24 hours that have an email and no cold email yet.
+- **Which email:** Template 1 (`cold-match.html`) for MATCH jobs. Template 2 (`cold-ask.html`, asks about junior roles) for CHECK and TOO_SENIOR. "Hi Name," when the address looks like a person's name, otherwise "Hi,".
+- **Who is skipped:** accommodation, disability or privacy inboxes; contacts that are FAILED or RESPONDED; anyone emailed in the last 7 days; the same person twice in one run.
+- **What is saved:** each send goes into `email_contacts` (same as the outreach module). The job gets `coldEmailedAt` and `coldEmailedTo`.
+- **Link tracking:** Chronicle, Coupon, Resume, LinkedIn and GitHub links point to `https://chronicle09.vercel.app/r/<token>`. The frontend tells this backend (`POST /api/links/{token}/click`, public) and redirects. Links are in `email_outreach.email_links`, clicks in `email_link_clicks`. A click within 2 minutes of sending, or from a scanner, is marked `suspectedBot`. The contacts page shows "opened Resume, Coupon" for real clicks.
+- **Try it first:** `POST /api/cold-email/run?dryRun=true` with `X-Admin-Key` (the outreach admin key) lists who would get which email, without sending. `dryRun=false` sends now.
+
+Server settings (systemd drop-in, never in Git):
+
+```bash
+ssh anmol@56.228.35.2
+printf '[Service]\nEnvironment="COLD_EMAIL_PHONE=+91 XXXXXXXXXX"\n' | sudo tee /etc/systemd/system/chronicle-backend.service.d/coldemail.conf
+sudo chmod 600 /etc/systemd/system/chronicle-backend.service.d/coldemail.conf
+sudo systemctl daemon-reload && sudo systemctl restart chronicle-backend
+```
+
+To stop the daily emails without a deploy, add `Environment="COLD_EMAIL_ENABLED=false"`.
+
 ## Server logs (last 7 days)
 
 `src/main/resources/logback-spring.xml` writes logs to the console (so `journalctl` still works) and to files:

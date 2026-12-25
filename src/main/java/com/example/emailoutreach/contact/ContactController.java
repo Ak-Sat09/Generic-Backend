@@ -31,17 +31,19 @@ class ContactController {
 
     private final CompanySearch search;
     private final ContactStore store;
+    private final ClickLookup clicks;
     private final java.time.Clock clock;
     private final byte[] adminKey;
 
     @org.springframework.beans.factory.annotation.Autowired
-    ContactController(CompanySearch search, ContactStore store, EmailOutreachProperties properties) {
-        this(search, store, properties, java.time.Clock.systemUTC());
+    ContactController(CompanySearch search, ContactStore store, ClickLookup clicks, EmailOutreachProperties properties) {
+        this(search, store, clicks, properties, java.time.Clock.systemUTC());
     }
 
-    ContactController(CompanySearch search, ContactStore store, EmailOutreachProperties properties, java.time.Clock clock) {
+    ContactController(CompanySearch search, ContactStore store, ClickLookup clicks, EmailOutreachProperties properties, java.time.Clock clock) {
         this.search = search;
         this.store = store;
+        this.clicks = clicks;
         this.clock = clock;
         this.adminKey = StringUtils.hasText(properties.adminKey()) ? properties.adminKey().getBytes(StandardCharsets.UTF_8) : null;
     }
@@ -149,7 +151,13 @@ class ContactController {
         if (name.isBlank() || name.length() > 200) {
             throw new OutreachException(HttpStatus.BAD_REQUEST, "Give a company name");
         }
-        List<Map<String, Object>> rows = store.contactsOfCompany(name, LIST_LIMIT).stream().map(ContactController::row).toList();
+        List<EmailContact> people = store.contactsOfCompany(name, LIST_LIMIT);
+        Map<String, java.util.Set<String>> clicked = clicks.realClicks(people.stream().map(EmailContact::getEmail).toList());
+        List<Map<String, Object>> rows = people.stream().map(c -> {
+            Map<String, Object> row = row(c);
+            row.put("clicked", clicked.getOrDefault(c.getEmail(), java.util.Set.of()));
+            return row;
+        }).toList();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("companyName", name);
         body.put("count", rows.size());

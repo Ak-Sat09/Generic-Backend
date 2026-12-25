@@ -28,6 +28,11 @@ interface JobStore {
 
     long deleteByIds(List<String> ids);
 
+    /** Java jobs saved at or after {@code since} that have an email and were not cold-emailed yet. */
+    List<Job> coldEmailCandidates(Instant since);
+
+    void markColdEmailed(String id, List<String> to, Instant at);
+
     /**
      * @param fits          only these fits (a job saved before fit existed counts as CHECK)
      * @param city          part of the location, case-insensitive

@@ -50,6 +50,10 @@ public class Job {
     /** company|title|city in lower case with single spaces; finds the same job posted again under a new id. */
     private String dedupeKey;
     private JobStatus status = JobStatus.NEW;
+    /** When the cold email for this job went out; null until then. A job is emailed only once. */
+    private Instant coldEmailedAt;
+    /** Who that cold email went to. */
+    private List<String> coldEmailedTo;
     private Instant savedAt;
     /** When you last changed the status; null until then. */
     private Instant statusChangedAt;

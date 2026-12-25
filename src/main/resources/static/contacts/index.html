@@ -262,6 +262,7 @@ async function loadActivity() {
 }
 
 const GROUP_TITLES = { sent: "People emailed", delivered: "Delivered", failed: "Failed", replied: "Replied", companies: "Companies emailed" };
+const LINK_NAMES = { RESUME: "Resume", CHRONICLE: "Chronicle", COUPON: "Coupon", LINKEDIN: "LinkedIn", GITHUB: "GitHub" };
 const REASONS = { NOT_FOUND: "Address not found", BLOCKED: "Blocked by their server", FAILED: "Not delivered" };
 let openType = null;
 let drawerEmails = [];
@@ -423,6 +424,9 @@ async function togglePeople(tr, company, cols) {
     if (c.lastSentAt) bits.push("emailed " + when(c.lastSentAt) + (c.sentCount > 1 ? ` (${c.sentCount}×)` : ""));
     if (c.status === "RESPONDED" && c.respondedAt) bits.push("replied " + when(c.respondedAt));
     if (c.status === "FAILED") bits.push([REASONS[c.failReason] || c.failReason, c.failCode].filter(Boolean).join(", "));
+    if (Array.isArray(c.clicked) && c.clicked.length) {
+      bits.push("opened " + c.clicked.map((l) => LINK_NAMES[l] || l).join(", "));
+    }
     meta.textContent = bits.join(", ");
     const one = document.createElement("button");
     one.type = "button";

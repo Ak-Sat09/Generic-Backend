@@ -196,3 +196,23 @@ jobsearch:
           work-from-home: true
         - query: java internship in Noida, India
         - query: java internship in Gurgaon, India
+
+# Cold emails at 9 AM to people behind jobs saved in the last 24 hours. Phone only from the environment.
+cold-email:
+  enabled: ${COLD_EMAIL_ENABLED:true}
+  cron: "0 0 9 * * *"
+  zone: Asia/Kolkata
+  lookback: 24h
+  same-person-gap: 7d
+  pause-between: 20s
+  bot-window: 2m
+  sender-name: Anmol Mehla
+  phone: ${COLD_EMAIL_PHONE:}
+  contact-email: ${COLD_EMAIL_CONTACT_EMAIL:}
+  track-base-url: https://chronicle09.vercel.app/r/
+  links:
+    chronicle: https://chronicle09.vercel.app/blogs
+    coupon: https://coupon-voucher-service-frontend.vercel.app
+    resume: https://drive.google.com/file/d/1582usCbWyhEN1K3Kqb7OpMykxDCl1uxw/view
+    linkedin: https://www.linkedin.com/in/anmehla09
+    github: https://github.com/Ak-Sat09
