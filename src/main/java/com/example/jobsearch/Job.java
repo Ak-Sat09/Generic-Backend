@@ -20,6 +20,8 @@ import java.util.List;
 public class Job {
 
     public static final String PLATFORM_JSEARCH = "JSEARCH";
+    /** Read from a job alert mail (Hirist, Indeed, Glassdoor, LinkedIn, Naukri); {@code source} says which. */
+    public static final String PLATFORM_EMAIL_ALERT = "EMAIL_ALERT";
 
     @Id
     private String id;
@@ -32,6 +34,8 @@ public class Job {
     private Boolean remote;
     private String description;
     private String applyLink;
+    /** As the platform shows it, e.g. "₹6L - ₹8L (Glassdoor Est.)"; null when not shown. */
+    private String salary;
     private String source;
     private String platform;
     private Instant postedAt;

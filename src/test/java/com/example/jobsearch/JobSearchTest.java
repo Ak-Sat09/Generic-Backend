@@ -410,6 +410,11 @@ class JobSearchTest {
         final Map<String, Job> jobs = new LinkedHashMap<>();
 
         @Override
+        public boolean exists(String id) {
+            return jobs.containsKey(id);
+        }
+
+        @Override
         public boolean insertIfAbsent(Job job) {
             return jobs.putIfAbsent(job.getId(), job) == null;
         }

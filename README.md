@@ -223,6 +223,16 @@ sudo systemctl daemon-reload && sudo systemctl restart chronicle-backend
 
 To turn the daily run off without a deploy, add `Environment="JOBSEARCH_ENABLED=false"`.
 
+## Job alert mails (package `jobsearch`)
+
+- **When:** every day at 7 AM India time (before the 9 AM cold email). It reads the job alert mails that came to Gmail in the last 26 hours, using the same Gmail login as the reply checker. Read only: nothing is marked read or changed in Gmail.
+- **Platforms:** Hirist, Indeed, Glassdoor, LinkedIn and Naukri. Each job's link gives its id (`hirist-1685819`, `indeed-6c3fa2522756e1ff`, ...), so there is no limit on alerts and the same job is never saved twice. Other mails from these senders (group posts, tips) have no job links and are skipped.
+- **What is saved** (same `jobs` collection, `platform` = `EMAIL_ALERT`, `source` = Hirist / Indeed / ...): title, company, location, country (IN for Indian sites), remote, apply link (clean, without tracking), salary, posted date ("2 days ago" from the mail), and a short description (experience, salary, the mail's short text). Then fit, javaJob, emails, experience and dedupeKey are worked out the same way as for the job search.
+- **Hirist pages:** for Hirist jobs the job page is opened for the full description and "Posted on" date (at most 40 pages a run, 1 second apart). LinkedIn, Indeed and Glassdoor pages block servers, so those jobs keep the mail data only, and usually have no email.
+- **Same rules as the job search:** India only, a saved job is never changed (your status stays), and the same company + title + city within 30 days is skipped, even if it came from another source.
+- **Run now:** `POST /api/jobs/alerts/run` with `X-Admin-Key`. It answers how many mails and jobs were read, saved and skipped, per platform.
+- **Turn off without a deploy:** add `Environment="JOB_ALERTS_ENABLED=false"` in a systemd drop-in.
+
 ## Daily cold email (package `coldemail`)
 
 - **When:** every day at 9 AM India time. It takes the Java jobs saved in the last 24 hours that have an email and no cold email yet.

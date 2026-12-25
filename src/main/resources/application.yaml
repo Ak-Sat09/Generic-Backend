@@ -197,6 +197,18 @@ jobsearch:
         - query: java internship in Noida, India
         - query: java internship in Gurgaon, India
 
+# Job alert mails (Hirist, Indeed, Glassdoor, LinkedIn, Naukri) read from Gmail every day at 7 AM India time
+# and saved in job_search.jobs. Same Gmail login as email-outreach.gmail. No paid API.
+job-alerts:
+  enabled: ${JOB_ALERTS_ENABLED:true}
+  cron: "0 0 7 * * *"
+  zone: Asia/Kolkata
+  lookback: 26h
+  # Hirist job pages opened for the full description, at most this many per run
+  pages-per-run: 40
+  page-timeout: 10s
+  page-pause: 1s
+
 # Cold emails at 9 AM to people behind jobs saved in the last 24 hours. Phone only from the environment.
 cold-email:
   enabled: ${COLD_EMAIL_ENABLED:true}

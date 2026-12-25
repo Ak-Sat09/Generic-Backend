@@ -18,21 +18,31 @@ import java.time.ZoneId;
  */
 @Configuration
 @EnableScheduling
-@EnableConfigurationProperties(JobSearchProperties.class)
+@EnableConfigurationProperties({JobSearchProperties.class, JobAlertProperties.class})
 class JobSearchConfig implements SchedulingConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(JobSearchConfig.class);
 
     private final JobSearchProperties properties;
     private final JobSearchService service;
+    private final JobAlertProperties alertProperties;
+    private final JobAlertService alerts;
 
-    JobSearchConfig(JobSearchProperties properties, JobSearchService service) {
+    JobSearchConfig(JobSearchProperties properties, JobSearchService service, JobAlertProperties alertProperties, JobAlertService alerts) {
         this.properties = properties;
         this.service = service;
+        this.alertProperties = alertProperties;
+        this.alerts = alerts;
     }
 
     @Override
     public void configureTasks(ScheduledTaskRegistrar registrar) {
+        if (alertProperties.enabled()) {
+            registrar.addCronTask(new CronTask(alerts::run, new CronTrigger(alertProperties.cron(), ZoneId.of(alertProperties.zone()))));
+            log.info("Job alert mails scheduled at '{}' ({})", alertProperties.cron(), alertProperties.zone());
+        } else {
+            log.info("Job alert mails are turned off (job-alerts.enabled=false)");
+        }
         if (!properties.enabled()) {
             log.info("Job search is turned off (jobsearch.enabled=false)");
             return;

@@ -40,12 +40,14 @@ class JobController {
     private final JobStore store;
     private final JobSearchService service;
     private final RequestLimiter limiter;
+    private JobAlertService alerts;
     private final byte[] adminKey;
     private final Clock clock;
 
     @org.springframework.beans.factory.annotation.Autowired
-    JobController(JobStore store, JobSearchService service, RequestLimiter limiter, JobSearchProperties properties) {
+    JobController(JobStore store, JobSearchService service, RequestLimiter limiter, JobSearchProperties properties, JobAlertService alerts) {
         this(store, service, limiter, properties, Clock.systemUTC());
+        this.alerts = alerts;
     }
 
     JobController(JobStore store, JobSearchService service, RequestLimiter limiter, JobSearchProperties properties, Clock clock) {
@@ -164,6 +166,15 @@ class JobController {
         if (key == null || !MessageDigest.isEqual(adminKey, key.getBytes(StandardCharsets.UTF_8))) {
             throw new JobSearchException(HttpStatus.UNAUTHORIZED, "Missing or wrong X-Admin-Key");
         }
+    }
+
+    /** POST /api/jobs/alerts/run: reads job alert mails now instead of waiting for the daily run. */
+    @PostMapping("/alerts/run")
+    ResponseEntity<JobAlertService.Report> runAlerts(@RequestHeader(value = "X-Admin-Key", required = false) String key) {
+        requireAdmin(key);
+        if (alerts == null) throw new JobSearchException(HttpStatus.SERVICE_UNAVAILABLE, "Job alerts are not set up");
+        JobAlertService.Report report = alerts.run();
+        return report.error() == null ? ResponseEntity.ok(report) : ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(report);
     }
 
     record StatusRequest(JobStatus status) {
