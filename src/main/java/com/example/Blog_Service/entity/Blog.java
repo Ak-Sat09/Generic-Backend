@@ -32,6 +32,9 @@ public class Blog {
     /** Who can edit it besides the author. Null on older posts means ANYONE_CAN_REQUEST. */
     private EditPolicy editPolicy;
 
+    /** What the post is about. Null on older posts means GENERAL. */
+    private Category category;
+
     /** Filled in for the stories list; not stored. */
     @org.springframework.data.annotation.Transient
     private Long likeCount;
@@ -43,6 +46,14 @@ public class Blog {
     private LocalDateTime updatedAt;
 
     public enum Visibility { PUBLIC, PRIVATE }
+
+    /** INTERVIEW_EXPERIENCE: rounds and questions from a real interview. GENERAL is used when none is given. */
+    public enum Category { INTERVIEW_EXPERIENCE, BACKEND, CAREER, CLOUD, GENERAL }
+
+    /** The category, GENERAL for older posts saved without one. */
+    public static Category categoryOf(Blog blog) {
+        return blog.getCategory() == null ? Category.GENERAL : blog.getCategory();
+    }
 
     /** ONLY_ME: just the author. EDITORS: the author and people they added. ANYONE_CAN_REQUEST: also readers who ask and are approved. */
     public enum EditPolicy { ONLY_ME, EDITORS, ANYONE_CAN_REQUEST }

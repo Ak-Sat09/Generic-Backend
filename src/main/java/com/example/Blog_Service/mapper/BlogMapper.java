@@ -16,6 +16,7 @@ public class BlogMapper {
         blog.setContent(request.getContent());
         blog.setAuthorId(userId);
         blog.setVisibility(request.getVisibility() == null ? Blog.Visibility.PUBLIC : request.getVisibility());
+        blog.setCategory(request.getCategory() == null ? Blog.Category.GENERAL : request.getCategory());
         blog.setEditPolicy(request.getEditPolicy() == null ? Blog.EditPolicy.ANYONE_CAN_REQUEST : request.getEditPolicy());
 
         return blog;

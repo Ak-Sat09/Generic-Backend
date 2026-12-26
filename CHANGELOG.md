@@ -2,6 +2,12 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.11.0 (2026-12-26)
+
+- Blogs have a `category`: INTERVIEW_EXPERIENCE, BACKEND, CAREER, CLOUD or GENERAL (default; older posts count as GENERAL). `GET /blogs?category=...` filters, `GET /blogs/categories` lists them.
+- The blog publisher reads an optional `Category:` line in post files.
+- Daily interview experience posts: a scheduled writer follows `blog/interview-writer.md` every morning and adds one post to `blog/queue` before the 9:15 AM publish.
+
 ## 1.10.0 (2026-12-26)
 
 - Job alerts also read companies' own careers alerts (first: Honeywell, from `job-alerts.company-senders`). These mails only list job titles, so jobs are saved with title, company, link, country IN and the mail's date; no city, experience or email.

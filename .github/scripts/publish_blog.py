@@ -3,6 +3,7 @@
 A post file is plain text:
 
     Title: The title of the post
+    Category: INTERVIEW_EXPERIENCE      (optional: INTERVIEW_EXPERIENCE, BACKEND, CAREER, CLOUD, GENERAL)
 
     First paragraph.
 
@@ -18,6 +19,7 @@ import sys
 import urllib.error
 import urllib.request
 
+CATEGORIES = {"INTERVIEW_EXPERIENCE", "BACKEND", "CAREER", "CLOUD", "GENERAL"}
 API = os.environ.get("BLOG_API", "https://chronicle-blogs.duckdns.org")
 QUEUE = pathlib.Path("blog/queue")
 PUBLISHED = pathlib.Path("blog/published")
@@ -54,12 +56,19 @@ def read_post(path):
     if not lines or not lines[0].startswith("Title:"):
         raise ValueError("first line must be 'Title: ...'")
     title = lines[0][len("Title:"):].strip()
-    content = "\n".join(lines[1:]).strip()
+    rest = lines[1:]
+    category = "GENERAL"
+    if rest and rest[0].startswith("Category:"):
+        category = rest[0][len("Category:"):].strip().upper()
+        rest = rest[1:]
+        if category not in CATEGORIES:
+            raise ValueError(f"unknown category '{category}'")
+    content = "\n".join(rest).strip()
     if not title or len(title) > 200:
         raise ValueError("title must be 1 to 200 characters")
     if not content:
         raise ValueError("the post has no content")
-    return title, content
+    return title, category, content
 
 
 def main():
@@ -80,12 +89,12 @@ def main():
         if published == count:
             break
         try:
-            title, content = read_post(path)
+            title, category, content = read_post(path)
         except ValueError as problem:
             print(f"Skipped {path.name}: {problem}")
             failures += 1
             continue
-        status, body = call("/blogs", {"title": title, "content": content}, token)
+        status, body = call("/blogs", {"title": title, "content": content, "category": category}, token)
         if status == 200:
             path.rename(PUBLISHED / path.name)
             published += 1

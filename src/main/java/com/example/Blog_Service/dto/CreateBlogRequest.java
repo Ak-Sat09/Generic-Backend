@@ -22,6 +22,9 @@ public class CreateBlogRequest {
     /** PUBLIC (default) or PRIVATE. */
     private Blog.Visibility visibility;
 
+    /** INTERVIEW_EXPERIENCE, BACKEND, CAREER, CLOUD or GENERAL (default). */
+    private Blog.Category category;
+
     /** ONLY_ME, EDITORS or ANYONE_CAN_REQUEST (default). */
     private Blog.EditPolicy editPolicy;
 

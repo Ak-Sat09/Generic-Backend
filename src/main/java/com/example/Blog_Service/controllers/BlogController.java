@@ -117,11 +117,25 @@ public class BlogController {
         }
     }
 
-    /** Public stories, plus private ones this visitor may read, most-liked first (each with likeCount). */
+    /**
+     * Public stories, plus private ones this visitor may read, most-liked first (each with likeCount).
+     * {@code ?category=INTERVIEW_EXPERIENCE} shows one category only; older posts without one count as GENERAL.
+     */
     @GetMapping
     public ResponseEntity<List<Blog>> getAllBlogs(
-            @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
-        return ResponseEntity.ok(ranking.mostLikedFirst(permissions.visibleTo(service.getAll(), optionalUser(authorizationHeader))));
+            @RequestHeader(value = "Authorization", required = false) String authorizationHeader,
+            @RequestParam(value = "category", required = false) Blog.Category category) {
+        List<Blog> visible = permissions.visibleTo(service.getAll(), optionalUser(authorizationHeader));
+        if (category != null) {
+            visible = visible.stream().filter(b -> Blog.categoryOf(b) == category).toList();
+        }
+        return ResponseEntity.ok(ranking.mostLikedFirst(visible));
+    }
+
+    /** The categories a story can have, for the frontend's filter. */
+    @GetMapping("/categories")
+    public ResponseEntity<Blog.Category[]> categories() {
+        return ResponseEntity.ok(Blog.Category.values());
     }
 
     private Long optionalUser(String authorizationHeader) {
