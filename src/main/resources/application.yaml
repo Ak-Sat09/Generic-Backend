@@ -208,6 +208,11 @@ job-alerts:
   pages-per-run: 40
   page-timeout: 10s
   page-pause: 1s
+  # Companies whose own careers alerts are read too. These mails only have job titles (no city, no email);
+  # jobs are saved with country IN and source = the company. Add a company with one more "- sender / company" pair.
+  company-senders:
+    - sender: honeywell.com
+      company: Honeywell
 
 # Cold emails at 9 AM to people behind jobs saved in the last 24 hours. Phone only from the environment.
 cold-email:

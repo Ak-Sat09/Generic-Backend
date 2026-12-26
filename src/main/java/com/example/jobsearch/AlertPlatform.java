@@ -43,6 +43,13 @@ enum AlertPlatform {
             return "https://www.linkedin.com/jobs/view/" + m.group(1);
         }
     },
+    /** A company's own careers alert (job-alerts.company-senders), e.g. Honeywell. Read by {@link CompanyAlertParser}. */
+    COMPANY("Company careers", List.of(), true, Pattern.compile("(?!)"), List.of(Field.TITLE)) {
+        @Override
+        String link(Matcher m) {
+            return null;
+        }
+    },
     NAUKRI("Naukri", List.of("naukri.com"), true,
             Pattern.compile("naukri\\.com/job-listings-([a-z0-9-]+?)-(\\d{9,})(?!\\d)"),
             List.of(Field.TITLE, Field.COMPANY, Field.LOCATION)) {

@@ -2,6 +2,10 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.10.0 (2026-12-26)
+
+- Job alerts also read companies' own careers alerts (first: Honeywell, from `job-alerts.company-senders`). These mails only list job titles, so jobs are saved with title, company, link, country IN and the mail's date; no city, experience or email.
+
 ## 1.9.1 (2026-12-25)
 
 - Job alert mails are now also read from Gmail's Spam and Bin, not only All Mail. Still read only.

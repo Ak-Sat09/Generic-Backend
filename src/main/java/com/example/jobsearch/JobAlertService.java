@@ -50,6 +50,7 @@ public class JobAlertService {
         Instant now = clock.instant();
         List<String> senders = new ArrayList<>();
         for (AlertPlatform p : AlertPlatform.values()) senders.addAll(p.senders());
+        for (JobAlertProperties.CompanySender c : properties.companySenders()) senders.add(c.sender());
         List<AlertMailbox.AlertMail> mails;
         try {
             mails = mailbox.alertsSince(now.minus(properties.lookback()), senders);
@@ -66,15 +67,19 @@ public class JobAlertService {
         int pagesRead = 0;
         for (AlertMailbox.AlertMail mail : mails) {
             AlertPlatform platform = AlertPlatform.fromSender(mail.from());
-            if (platform == null) continue;
+            JobAlertProperties.CompanySender company = platform == null ? properties.companyFor(mail.from()) : null;
+            if (platform == null && company == null) continue;
+            if (company != null) platform = AlertPlatform.COMPANY;
+            String countName = company != null ? company.company() : platform.displayName();
             List<AlertJob> jobs;
             try {
-                jobs = AlertMailParser.parse(platform, mail.html(), mail.plain(), mail.receivedAt());
+                jobs = company != null ? CompanyAlertParser.parse(company, mail.html(), mail.receivedAt())
+                        : AlertMailParser.parse(platform, mail.html(), mail.plain(), mail.receivedAt());
             } catch (RuntimeException e) {
                 log.warn("Job alerts: could not read a {} mail '{}': {}", platform.displayName(), mail.subject(), e.toString());
                 continue;
             }
-            PlatformCount count = perPlatform.computeIfAbsent(platform.displayName(), k -> new PlatformCount());
+            PlatformCount count = perPlatform.computeIfAbsent(countName, k -> new PlatformCount());
             count.mails++;
             for (AlertJob alert : jobs) {
                 found++;
@@ -127,7 +132,7 @@ public class JobAlertService {
         job.setRemote(AlertMailParser.looksRemote(alert.location()) ? Boolean.TRUE : null);
         job.setApplyLink(alert.link());
         job.setSalary(alert.salary());
-        job.setSource(alert.platform().displayName());
+        job.setSource(alert.platform() == AlertPlatform.COMPANY ? alert.companyName() : alert.platform().displayName());
         job.setPlatform(Job.PLATFORM_EMAIL_ALERT);
 
         StringBuilder description = new StringBuilder();

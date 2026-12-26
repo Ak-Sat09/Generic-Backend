@@ -80,7 +80,38 @@ class JobAlertTest {
             <a href="https://www.naukri.com/mnjuser/profile">Update profile</a>
             """;
 
+    static final String HONEYWELL = """
+            <p>Hello Anmol,</p><p>We have new jobs that might interest you. Have a look.</p>
+            <a href="https://ibqbjb.fa.ocs.oraclecloud.com/hcmRestApi/recruiting/hcmRecCmtTracking?uid=mt2.aaa">Scrum Master</a><br>
+            <a href="https://ibqbjb.fa.ocs.oraclecloud.com/hcmRestApi/recruiting/hcmRecCmtTracking?uid=mt2.bbb">Sr Advanced Software Engr</a><br>
+            <a href="https://ibqbjb.fa.ocs.oraclecloud.com/hcmRestApi/recruiting/hcmRecCmtTracking?uid=mt2.ccc">Advanced Software Engr</a><br>
+            <a href="https://ibqbjb.fa.ocs.oraclecloud.com/hcmRestApi/recruiting/hcmRecCmtTracking?uid=mt2.ddd">Software Engr II</a>
+            <p>You can also view all the jobs available at our company.</p>
+            <a href="https://ibqbjb.fa.ocs.oraclecloud.com/hcmRestApi/recruiting/hcmRecCmtTracking?uid=mt2.eee">See all opportunities</a>
+            <p>If you don't want these, click <a href="https://ibqbjb.fa.ocs.oraclecloud.com/x?uid=mt2.fff">unsubscribe</a>.</p>
+            """;
+
     // ── parsing ─────────────────────────────────────────────────────────────
+
+    @Test
+    void readsACompanyCareersAlert() {
+        JobAlertProperties.CompanySender honeywell = new JobAlertProperties.CompanySender("Honeywell.com", "Honeywell");
+        List<AlertJob> jobs = CompanyAlertParser.parse(honeywell, HONEYWELL, RECEIVED);
+
+        assertThat(jobs).extracting(AlertJob::title).containsExactly("Scrum Master", "Sr Advanced Software Engr", "Advanced Software Engr", "Software Engr II");
+        assertThat(jobs).allSatisfy(j -> {
+            assertThat(j.companyName()).isEqualTo("Honeywell");
+            assertThat(j.link()).startsWith("https://ibqbjb.fa.ocs.oraclecloud.com/");
+            assertThat(j.id()).startsWith("company-");
+        });
+        assertThat(CompanyAlertParser.parse(honeywell, HONEYWELL, RECEIVED)).extracting(AlertJob::id)
+                .containsExactlyElementsOf(jobs.stream().map(AlertJob::id).toList()); // same mail twice: same ids
+
+        Job job = JobAlertService.toJob(jobs.get(3), null, RECEIVED, NOW);
+        assertThat(job.getSource()).isEqualTo("Honeywell");
+        assertThat(job.getCountry()).isEqualTo("IN");
+        assertThat(job.getDedupeKey()).isEqualTo("honeywell|software engr ii|");
+    }
 
     @Test
     void readsHiristJobsWithCleanLinks() {
@@ -225,6 +256,20 @@ class JobAlertTest {
     }
 
     @Test
+    void companyAlertsFromTheConfiguredSendersAreSaved() {
+        JobSearchTest.FakeStore store = new JobSearchTest.FakeStore();
+        FakeMailbox mailbox = new FakeMailbox();
+        mailbox.mails.add(new AlertMailbox.AlertMail("noreply@honeywell.com", "New job opportunities at Honeywell", RECEIVED, HONEYWELL, null));
+
+        JobAlertService.Report report = service(mailbox, new FakePages(), store).run();
+
+        assertThat(mailbox.askedSenders).contains("honeywell.com");
+        assertThat(report.saved()).isEqualTo(4);
+        assertThat(report.byPlatform()).containsKey("Honeywell");
+        assertThat(store.jobs.values()).allSatisfy(j -> assertThat(j.getSource()).isEqualTo("Honeywell"));
+    }
+
+    @Test
     void sameJobFromAnotherSourceWithin30DaysIsSkipped() {
         JobSearchTest.FakeStore store = new JobSearchTest.FakeStore();
         Job fromSearch = new Job();
@@ -255,7 +300,8 @@ class JobAlertTest {
     // ── helpers ─────────────────────────────────────────────────────────────
 
     private static JobAlertService service(AlertMailbox mailbox, JobPageReader pages, JobStore store) {
-        JobAlertProperties props = new JobAlertProperties(true, null, null, null, 2, null, Duration.ZERO);
+        JobAlertProperties props = new JobAlertProperties(true, null, null, null, 2, null, Duration.ZERO,
+                List.of(new JobAlertProperties.CompanySender("honeywell.com", "Honeywell")));
         return new JobAlertService(mailbox, pages, store, props, Clock.fixed(NOW, ZoneOffset.UTC), ms -> { });
     }
 
