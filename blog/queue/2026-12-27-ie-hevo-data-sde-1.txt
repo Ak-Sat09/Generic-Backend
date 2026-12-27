@@ -1,0 +1,41 @@
+Title: Interview Experience – SDE 1 – Hevo Data
+Category: INTERVIEW_EXPERIENCE
+
+Role: SDE 1 (fresher, 2026 graduate with two internships)
+Company: Hevo Data
+Location: Not shared (all rounds were online)
+Total rounds: 4
+Result: Selected
+
+Round 1 – Online Assessment
+Two hours, five coding problems. One was easy and four were medium to hard, so managing time mattered a lot.
+Q1: Five DSA problems covering problem solving and clean implementation (exact problems not shared).
+
+Round 2 – Machine Coding, LLD and HLD
+Online, about 60 minutes. It started with coding and then moved into design discussion.
+Q1: Implement an LRU Cache.
+Q2: What is the time complexity of the common data structures you used, and why did you choose them?
+Q3: How would you make the cache thread safe, and what problems come with concurrent access to shared data?
+Q4: Caching with Redis and how to handle cache invalidation.
+
+Round 3 – Technical Interview and Resume Deep Dive
+Online, about 45 minutes, mixing backend concepts with questions on projects and internships.
+Q1: REST vs gRPC.
+Q2: Databases and SQL basics.
+Q3: Monolith vs distributed architecture.
+Q4: Webhooks and event driven communication.
+Q5: Caching and consistency, debugging issues in production, and streaming.
+
+Round 4 – HR and Behavioural
+Online, about 20 minutes.
+Q1: Talk about your internships and a challenging project.
+Q2: How do you handle conflicts, take ownership and make decisions?
+Q3: Why did you leave your previous company?
+
+The HR call with the offer news came about 15 minutes after the last round.
+
+How to prepare: Practise LRU Cache and similar design style coding questions until you can write them fast, and be ready to discuss thread safety for them. Learn the backend basics well (REST vs gRPC, SQL, caching, event driven systems). Know every line of your own projects and internships, because the resume round goes deep.
+
+Source: https://medium.com/@maharshi_shukla/hevo-data-sde-1-interview-experience-2026-cd4e7609b420
+
+Written with AI assistance.
