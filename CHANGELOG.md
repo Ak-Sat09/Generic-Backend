@@ -2,6 +2,10 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.11.1 (2026-12-27)
+
+- Blog posts are published as soon as they are pushed to `blog/queue`, instead of waiting for the 9:15 AM schedule (which GitHub often starts hours late). The schedule stays as a backup.
+
 ## 1.11.0 (2026-12-26)
 
 - Blogs have a `category`: INTERVIEW_EXPERIENCE, BACKEND, CAREER, CLOUD or GENERAL (default; older posts count as GENERAL). `GET /blogs?category=...` filters, `GET /blogs/categories` lists them.

@@ -1,10 +1,15 @@
 name: Publish blog posts
 
-# Every morning, publishes the oldest post waiting in blog/queue to the blog and moves it to blog/published.
+# Publishes the oldest post waiting in blog/queue to the blog and moves it to blog/published.
+# Runs as soon as a new post is pushed to blog/queue (the 8:13 AM writer), and every morning as a backup.
 # Run it by hand (Actions > Publish blog posts > Run workflow) to publish several at once.
+# Its own "Publish blog posts" commit uses the workflow token, which never starts another run.
 on:
+  push:
+    branches: [main]
+    paths: ['blog/queue/**']
   schedule:
-    - cron: '45 3 * * *' # 9:15 AM India time
+    - cron: '45 3 * * *' # 9:15 AM India time (GitHub often starts scheduled runs hours late)
   workflow_dispatch:
     inputs:
       count:

@@ -1,7 +1,7 @@
 # Daily interview experience writer
 
 A Claude scheduled task follows this file every morning (8:13 AM India time) and adds one post to `queue/`.
-The 9:15 AM **Publish blog posts** workflow then puts it on the blog. Change this file to change what gets written.
+Pushing it starts the **Publish blog posts** workflow, which puts it on the blog within a few minutes. Change this file to change what gets written.
 
 ## Focus
 

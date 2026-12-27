@@ -2,7 +2,7 @@
 
 Posts for the Chronicle blog, published automatically.
 
-- `queue/` holds posts waiting to go live. Every morning at 9:15 AM India time, the **Publish blog posts** workflow publishes the oldest one and moves it to `published/`.
+- `queue/` holds posts waiting to go live. The **Publish blog posts** workflow publishes the oldest one and moves it to `published/` as soon as a new post is pushed to `queue/`, and again every morning at 9:15 AM India time as a backup.
 - To publish several at once: **Actions → Publish blog posts → Run workflow**, and set the count.
 - `interview-writer.md` is the rule book for the daily interview experience writer (a Claude scheduled task at 8:13 AM India time that adds one post to `queue/`). `sources.txt` lists the source links already used.
 - `topics.md` is the fallback list of topics when no interview experience is found.

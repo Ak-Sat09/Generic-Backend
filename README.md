@@ -227,7 +227,7 @@ To turn the daily run off without a deploy, add `Environment="JOBSEARCH_ENABLED=
 
 - Each blog has a `category`: `INTERVIEW_EXPERIENCE`, `BACKEND`, `CAREER`, `CLOUD` or `GENERAL` (default; older posts count as GENERAL). Send it as `category` when creating a blog.
 - `GET /blogs?category=INTERVIEW_EXPERIENCE` shows one category; `GET /blogs/categories` lists them.
-- Every morning a Claude scheduled task follows `blog/interview-writer.md`: it reads public Medium and Reddit feeds, picks one real interview experience (Java backend, 0–1 years first), rewrites it in its own words as "Interview Experience – Role – Company" with each round and its questions, and adds it to `blog/queue`. The 9:15 AM publisher posts it.
+- Every morning a Claude scheduled task follows `blog/interview-writer.md`: it reads public Medium and Reddit feeds, picks one real interview experience (Java backend, 0–1 years first), rewrites it in its own words as "Interview Experience – Role – Company" with each round and its questions, and adds it to `blog/queue`. Pushing it starts the blog publisher, so it goes live within minutes (the 9:15 AM schedule is a backup).
 
 ## Job alert mails (package `jobsearch`)
 
