@@ -287,6 +287,31 @@ class JobAlertTest {
     }
 
     @Test
+    void sameSiteWithAnotherJobIdIsADifferentOpening() {
+        String accenture = """
+                <a href="https://www.linkedin.com/comm/jobs/view/4505506988/?t=1"><td>Custom Software Engineer</td><td>Accenture &middot; Gurugram</td></a>
+                <a href="https://www.linkedin.com/comm/jobs/view/4505522262/?t=2"><td>Custom Software Engineer</td><td>Accenture &middot; Gurugram</td></a>
+                <a href="https://www.linkedin.com/comm/jobs/view/4505517452/?t=3"><td>Custom Software Engineer</td><td>Accenture &middot; Gurugram</td></a>
+                <a href="https://www.linkedin.com/comm/jobs/alerts">Manage alerts</a>
+                """;
+        JobSearchTest.FakeStore store = new JobSearchTest.FakeStore();
+        Job fromSearch = new Job(); // the job search already saved one of them under its bare LinkedIn id
+        fromSearch.setId("4505517452");
+        fromSearch.setSource("LinkedIn");
+        fromSearch.setDedupeKey("accenture|custom software engineer|gurugram");
+        fromSearch.setSavedAt(NOW.minus(Duration.ofDays(1)));
+        store.insertIfAbsent(fromSearch);
+        FakeMailbox mailbox = new FakeMailbox();
+        mailbox.mails.add(new AlertMailbox.AlertMail("jobalerts-noreply@linkedin.com", "Jobs", RECEIVED, accenture, null));
+
+        JobAlertService.Report report = service(mailbox, new FakePages(), store).run();
+
+        assertThat(report.saved()).isEqualTo(2);
+        assertThat(report.already()).isEqualTo(1);
+        assertThat(store.jobs).containsKeys("linkedin-4505506988", "linkedin-4505522262").doesNotContainKey("linkedin-4505517452");
+    }
+
+    @Test
     void reportsWhenGmailIsNotSetUpOrFails() {
         FakeMailbox mailbox = new FakeMailbox();
         mailbox.configured = false;

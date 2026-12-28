@@ -14,7 +14,7 @@ import java.util.Map;
 /**
  * Reads job alert mails from Gmail (Hirist, Indeed, Glassdoor, LinkedIn, Naukri) and saves each job in the same
  * {@code jobs} collection as the job search, with the same rules: India only, never overwrite a saved job, skip the
- * same company + title + city within 30 days. Uses no paid API. One bad mail or job never stops the run.
+ * same company + title + city from another site within 30 days (the same site with another job id is saved). Uses no paid API. One bad mail or job never stops the run.
  */
 @Service
 public class JobAlertService {
@@ -85,7 +85,7 @@ public class JobAlertService {
                 found++;
                 count.found++;
                 try {
-                    if (store.exists(alert.id())) {
+                    if (store.exists(alert.id()) || (platform == AlertPlatform.LINKEDIN && store.exists(alert.id().substring("linkedin-".length())))) {
                         already++;
                         continue;
                     }
@@ -100,7 +100,7 @@ public class JobAlertService {
                         notIndia++;
                         continue;
                     }
-                    if (job.getDedupeKey() != null && store.existsSimilarSince(job.getDedupeKey(), now.minus(JobSearchService.SAME_JOB_WINDOW))) {
+                    if (job.getDedupeKey() != null && store.existsSimilarFromOtherSourceSince(job.getDedupeKey(), job.getSource(), now.minus(JobSearchService.SAME_JOB_WINDOW))) {
                         already++;
                         continue;
                     }

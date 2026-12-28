@@ -56,7 +56,7 @@ public class JobSearchService {
                 notIndia++;
                 continue;
             }
-            if (job.getDedupeKey() != null && store.existsSimilarSince(job.getDedupeKey(), now.minus(SAME_JOB_WINDOW))) {
+            if (job.getDedupeKey() != null && store.existsSimilarFromOtherSourceSince(job.getDedupeKey(), job.getSource(), now.minus(SAME_JOB_WINDOW))) {
                 continue;
             }
             if (store.insertIfAbsent(job)) saved++;

@@ -14,8 +14,11 @@ interface JobStore {
     /** True when a job with this id is already saved. */
     boolean exists(String id);
 
-    /** True when a job with the same company + title + city was saved at or after {@code since}. */
-    boolean existsSimilarSince(String dedupeKey, Instant since);
+    /**
+     * True when a job with the same company + title + city came from another site (another {@code source}) at or
+     * after {@code since}. The same site with a different job id is a different opening, so it does not count.
+     */
+    boolean existsSimilarFromOtherSourceSince(String dedupeKey, String source, Instant since);
 
     /** Saved jobs: MATCH first, then CHECK, then TOO_SENIOR, newest first within each. */
     Page find(Filter filter, int page, int size);

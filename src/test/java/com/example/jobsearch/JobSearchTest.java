@@ -420,8 +420,9 @@ class JobSearchTest {
         }
 
         @Override
-        public boolean existsSimilarSince(String dedupeKey, Instant since) {
-            return jobs.values().stream().anyMatch(j -> dedupeKey.equals(j.getDedupeKey()) && !j.getSavedAt().isBefore(since));
+        public boolean existsSimilarFromOtherSourceSince(String dedupeKey, String source, Instant since) {
+            return jobs.values().stream().anyMatch(j -> dedupeKey.equals(j.getDedupeKey()) && !j.getSavedAt().isBefore(since)
+                    && !java.util.Objects.equals(source, j.getSource()));
         }
 
         @Override

@@ -54,8 +54,9 @@ class MongoJobStore implements JobStore {
     }
 
     @Override
-    public boolean existsSimilarSince(String dedupeKey, Instant since) {
-        return mongo.exists(Query.query(Criteria.where("dedupeKey").is(dedupeKey).and("savedAt").gte(since)), Job.class);
+    public boolean existsSimilarFromOtherSourceSince(String dedupeKey, String source, Instant since) {
+        return mongo.exists(Query.query(Criteria.where("dedupeKey").is(dedupeKey).and("savedAt").gte(since)
+                .and("source").ne(source)), Job.class);
     }
 
     @Override

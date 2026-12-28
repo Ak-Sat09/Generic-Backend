@@ -2,6 +2,10 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.12.0 (2026-12-28)
+
+- Duplicate rule: a different job id on the same site is a different opening and is saved. The same company + title + city is skipped only when it came from another site within 30 days. LinkedIn alert jobs already saved by the job search (bare LinkedIn id) are not saved twice.
+
 ## 1.11.1 (2026-12-27)
 
 - Blog posts are published as soon as they are pushed to `blog/queue`, instead of waiting for the 9:15 AM schedule (which GitHub often starts hours late). The schedule stays as a backup.
