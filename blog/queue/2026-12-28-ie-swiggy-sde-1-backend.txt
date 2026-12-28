@@ -1,0 +1,37 @@
+Title: Interview Experience – SDE 1 (Backend) – Swiggy
+Category: INTERVIEW_EXPERIENCE
+
+Role: SDE 1, Backend (candidate had about 1 year of work experience plus a 6 month internship)
+Company: Swiggy
+Location: Not shared
+Total rounds: 4
+Result: Rejected
+
+Round 1 – Online Assessment
+Coding test on HackerRank with three problems, two easy and one medium. The opening was for a Go backend developer, so only Go was allowed in this test.
+Q1: Three coding problems (exact problems not shared).
+
+Round 2 – Technical (DSA)
+About one hour on video call with an SDE 1 from the Instamart team. The candidate coded in Java. The interviewer wanted the brute force idea first and then the optimized one.
+Q1: Reverse a string (warm up).
+Q2: Gas Station problem (find the starting station from which you can complete the full circle).
+Q3: The candidate also discussed ACID properties in the context of DynamoDB.
+
+Round 3 – Low Level Design (Machine Coding)
+About one hour and fifteen minutes with an SDE 2 from the Instamart team. The problem was shared in a document. The talk covered design approach, class fields and a database schema. There were five parts and the candidate finished three.
+Q1: Design the classes and fields for the given problem (exact problem not shared).
+Q2: Design the schema for the same problem.
+
+Round 4 – Hiring Manager / HR
+Planned for one hour but ended in about thirty minutes, with an engineering manager.
+Q1: Introduce yourself.
+Q2: Walk through a previous front end project.
+Q3: Talk about your recent projects.
+
+The final result came about two weeks after the last round.
+
+How to prepare: Practice greedy and array problems like Gas Station and always explain the brute force before the optimized answer. For machine coding, practice finishing a small working design in about an hour, with clean classes and a simple schema. Check the language rules of the online test early, because some teams allow only one language.
+
+Source: https://medium.com/@mpooja9440/swiggy-sde-1-backend-interview-experience-1-years-of-experience-8b181e8962d2
+
+Written with AI assistance.
