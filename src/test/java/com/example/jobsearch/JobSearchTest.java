@@ -287,10 +287,25 @@ class JobSearchTest {
 
         service.runOne(new JobSearchProperties.Search("java fresher", false));
 
-        // "in-2" is "acme tech" + "JAVA  fresher " + "Noida": same as "in-1" once capitals and spaces are ignored
+        // "in-2" is "acme tech" + "JAVA  fresher " + "Noida" on another site: same as "in-1" once capitals and spaces are ignored
         assertThat(store.jobs).containsKey("in-1").doesNotContainKey("in-2");
         assertThat(JobParser.dedupeKey(" Acme  Tech ", "Java Fresher", "Noida, Uttar Pradesh")).isEqualTo("acme tech|java fresher|noida");
         assertThat(JobParser.dedupeKey(null, "Java", "Noida")).isNull();
+    }
+
+    @Test
+    void sameSiteWithAnotherJobIdIsSaved() throws IOException {
+        FakeStore store = new FakeStore();
+        Job other = new Job(); // another opening from the same site (no publisher, like "in-1")
+        other.setId("other-1");
+        other.setDedupeKey("acme tech|java fresher|noida");
+        other.setSavedAt(NOW.minus(java.time.Duration.ofDays(2)));
+        store.jobs.put("other-1", other);
+
+        service(store, new FakeUsage(), props(7, 190), search -> sampleUnchecked("/jsearch-sample-india.json"))
+                .runOne(new JobSearchProperties.Search("java fresher", false));
+
+        assertThat(store.jobs).containsKeys("other-1", "in-1");
     }
 
     @Test

@@ -12,7 +12,7 @@
       { "job_uid": "unknown-1", "job_title": "Java Intern", "employer_name": "Small Co", "job_location": "Remote",
         "job_description": "Internship for students" },
       { "job_uid": "in-2", "job_title": "JAVA  fresher ", "employer_name": "acme tech", "job_location": "Noida",
-        "job_country": "IN", "job_description": "Same job posted again with a new id" },
+        "job_country": "IN", "job_publisher": "Foundit", "job_description": "Same job posted again on another site" },
       { "job_uid": "in-3", "job_title": "Senior Java Engineer", "employer_name": "Big Corp", "job_location": "Gurugram, Haryana",
         "job_country": "IN", "job_description": "We are a company with 57 years of profitability." }
     ]
