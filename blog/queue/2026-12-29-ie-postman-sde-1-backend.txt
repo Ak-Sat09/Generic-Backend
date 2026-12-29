@@ -1,0 +1,46 @@
+Title: Interview Experience – SDE 1 Backend – Postman
+Category: INTERVIEW_EXPERIENCE
+
+Role: SDE 1 Backend, full time (experience asked: Not shared)
+Company: Postman
+Location: Not shared (all rounds were held online)
+Total rounds: 3
+Result: Selected
+
+Round 1 – Technical (Core Java and DSA)
+A virtual elimination round of medium difficulty, mixing Java concurrency questions with coding problems.
+Q1: What is a race condition in multithreaded Java code, and how do you handle it?
+Q2: In a list of one million integers, find the first integer that does not repeat.
+Q3: Build an LRU cache where get and put both run in O(1).
+Q4: Merge two sorted arrays in O(m+n) time without using extra space.
+Q5: Find the longest substring that has no repeating characters.
+Q6: How do you detect a deadlock, and how do you fix it?
+Q7: A Java application keeps throwing OutOfMemoryError. How would you debug it?
+Q8: Print a binary tree level by level.
+
+Round 2 – Technical (Spring Boot and Microservices)
+This round was about how Spring Boot services behave in real projects and in production.
+Q1: Walk through how a request flows from the Controller to the Service to the Repository.
+Q2: A Spring Boot service starts very slowly. How do you find the cause and make it faster?
+Q3: How would you add rate limiting per user or per API?
+Q4: A service you depend on fails now and then. How do you add retries and resilience?
+Q5: How do you keep a transaction consistent across two services that each have their own database?
+Q6: How do you deal with circular dependencies in Spring?
+Q7: How would you log every API request and response in production?
+Q8: How would you set up central configuration for many microservices?
+
+Round 3 – Technical (Database and System Design)
+The last elimination round focused on databases and designing systems at scale.
+Q1: A SQL query is slow in production. How do you debug and speed it up?
+Q2: Design a money transfer API that is idempotent.
+Q3: How do you keep database replicas consistent with each other?
+Q4: Design a real-time notification service that sends email and push messages, with retries.
+Q5: How do you change a database schema in production without any downtime?
+Q6: Design a sync system for a shared collection, where many users edit together like in Google Docs.
+Q7: Design storage for billions of API request logs.
+
+How to prepare: Revise Java threads, locks and memory issues along with common DSA problems like LRU cache and sliding window. Be ready to explain how you would run a Spring Boot service in production: retries, rate limits, logging and config. For design, practise idempotent APIs, notification systems and zero downtime schema changes.
+
+Source: https://lets-code.co.in/interview-experience/postman-sde-1-backend/6a81a149ef6173751d137b5b/
+
+Written with AI assistance.
