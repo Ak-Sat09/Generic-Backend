@@ -1,0 +1,41 @@
+Title: Interview Experience – Backend Engineer – RevSure AI
+Category: INTERVIEW_EXPERIENCE
+
+Role: Backend Engineer (experience asked: Not shared)
+Company: RevSure AI
+Location: Not shared
+Total rounds: 4
+Result: Rejected
+
+Round 1 – Problem Solving and Discussion
+About one hour. A coding problem, a schema design task and a talk about a past project. HR called back two or three days later.
+Q1: Convert a number from 1 to 10 lakh into words, with O(1) time complexity.
+Q2: Design the entities and schema for an e-commerce system with Cart, Orders and Inventory.
+Q3: How will you handle many users buying the same item when stock is limited?
+Q4: Explain one of your previous projects.
+
+Round 2 – System Design
+About one hour with a co-founder. The follow up questions were mostly about why each choice was made and its trade-offs.
+Q1: Design a multilevel parking system that supports many vendors.
+
+Round 3 – Technical and Behavioural
+About thirty minutes with a co-founder.
+Q1: Talk about your past projects and the technical problems you faced.
+Q2: What do you understand by Agentic AI, and how would you approach an AI problem?
+Q3: How have you used LLMs in your work?
+
+Round 4 – Final Discussion
+About thirty minutes with the CTO.
+Q1: How would you reduce load on consumers when there are more than 10,000 producers?
+Q2: Questions on Kafka and high throughput event processing.
+Q3: Questions on Spark and Argo.
+Q4: Which CI/CD tools have you used?
+Q5: How do you approach engineering problems, and how do you use LLMs at work?
+
+The final answer was a no, and no reason was shared.
+
+How to prepare: Practice schema design for common systems like e-commerce and think about race conditions when stock is limited (locks, transactions). For system design, always explain why you picked each option. Learn the basics of Kafka producers, consumers and consumer groups, because startups often ask about event processing.
+
+Source: https://medium.com/@swetakumari1377/revsure-ai-backend-engineer-interview-experience-10a8cfb0dd57
+
+Written with AI assistance.
