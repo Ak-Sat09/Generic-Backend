@@ -1,0 +1,39 @@
+Title: Interview Experience – Backend Developer – Bitwise Solutions
+Category: INTERVIEW_EXPERIENCE
+
+Role: Backend Developer, Java and Spring Boot (experience asked not shared; the candidate had 3+ years)
+Company: Bitwise Solutions Pvt Ltd
+Location: Not shared
+Total rounds: 2
+Result: Not shared
+
+Round 1 – Technical (Coding and Spring Boot internals)
+This round mixed a small hands-on coding task with many Spring Boot "how does it work inside" questions.
+Q1: Build a REST endpoint with proper controller, service and repository layers.
+Q2: What is ResponseEntity and how do you use it?
+Q3: How do you secure REST endpoints? (JWT with Spring Security, role-based access, HTTPS, CORS, rate limiting)
+Q4: How does transaction management work in Spring Boot, and in which layer should you put it?
+Q5: How can you list all the beans loaded in an application?
+Q6: Why do we use Spring Profiles?
+Q7: How does Spring Boot choose the embedded server?
+Q8: What is the difference between cache eviction and cache expiration?
+Q9: How do you turn off one specific auto-configuration?
+
+Round 2 – Technical and Managerial
+The first part was core Java, streams and SQL. The second part was about the candidate's work.
+Q1: How do you make a class immutable?
+Q2: Find the first non-repeating character in a string using streams.
+Q3: What happens when a method is marked final?
+Q4: What are default methods in interfaces?
+Q5: Is a HashMap safe for storing session data shared by many threads?
+Q6: What is a marker interface?
+Q7: How do you sort a list that contains null values?
+Q8: Write a SQL query to find the second highest salary.
+Q9: What is the difference between CROSS JOIN and LEFT OUTER JOIN?
+Q10: Explain your current project and working model, recognition received, certifications and mentoring experience.
+
+How to prepare: Know how Spring Boot works inside, not only how to use it: auto-configuration, beans, profiles, transactions and security. Practise small Java 8 stream problems and common SQL queries like second highest salary and joins. Keep a clear two-minute story ready about your project and your role in it.
+
+Source: https://medium.com/@vishal_13_/what-they-asked-me-real-interview-questions-as-a-backend-developer-part-2-bitwise-solutions-8b9ad64afda8
+
+Written with AI assistance.
