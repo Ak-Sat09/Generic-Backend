@@ -2,6 +2,10 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.13.0 (2026-12-31)
+
+- Blog cover images in S3 (`chronicle-blog-images-ak`). `POST /blogs/images/upload-url` (logged in) gives a 5-minute link; the browser uploads the image straight to S3, so the file never passes through the server. Blogs have `coverImage` (the S3 key) and `coverImageUrl` (a 1-hour link to show it). JPG, PNG, WEBP or GIF, at most 2 MB.
+
 ## 1.12.0 (2026-12-28)
 
 - Duplicate rule: a different job id on the same site is a different opening and is saved. The same company + title + city is skipped only when it came from another site within 30 days. LinkedIn alert jobs already saved by the job search (bare LinkedIn id) are not saved twice.

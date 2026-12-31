@@ -155,4 +155,10 @@ class UnifiedBackendApplicationTests {
         mvc.perform(post("/api/cold-email/run").header("X-Admin-Key", "wrong"))
                 .andExpect(result -> org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus()).isIn(401, 503));
     }
+
+    @Test
+    void imageUploadLinkNeedsALogin() throws Exception {
+        mvc.perform(post("/blogs/images/upload-url").contentType("application/json").content("{\"contentType\":\"image/png\",\"size\":10}"))
+                .andExpect(result -> org.assertj.core.api.Assertions.assertThat(result.getResponse().getStatus()).isEqualTo(401));
+    }
 }

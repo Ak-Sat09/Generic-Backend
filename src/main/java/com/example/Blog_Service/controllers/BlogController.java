@@ -30,6 +30,35 @@ public class BlogController {
     private final BlogPermissionService permissions;
     private final com.example.Blog_Service.services.BlogDeleteService deleter;
     private final com.example.Blog_Service.services.BlogRanking ranking;
+    private final com.example.Blog_Service.images.BlogImages images;
+
+    /**
+     * Step 1 of adding a cover image: asks for a link the browser uploads the image to, straight to S3.
+     * Body: {"contentType": "image/jpeg", "size": 123456}. Answers uploadUrl, key, contentType, expiresAt.
+     * The browser then PUTs the file to uploadUrl with that Content-Type, and sends key as coverImage.
+     */
+    @PostMapping("/images/upload-url")
+    public ResponseEntity<?> imageUploadUrl(@RequestBody ImageUploadRequest request,
+                                            @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
+        Long userId = optionalUser(authorizationHeader);
+        if (userId == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Please log in to upload an image"));
+        }
+        try {
+            return ResponseEntity.ok(images.uploadLink(userId, request.contentType(), request.size() == null ? 0 : request.size()));
+        } catch (com.example.Blog_Service.images.BlogImages.ImageException e) {
+            return ResponseEntity.status(e.getStatus()).body(Map.of("message", e.getMessage()));
+        }
+    }
+
+    public record ImageUploadRequest(String contentType, Long size) {
+    }
+
+    /** Fills in the short-lived link to show the cover image. */
+    private Blog withImage(Blog blog) {
+        if (blog != null) blog.setCoverImageUrl(images.viewUrl(blog.getCoverImage()));
+        return blog;
+    }
 
     /**
      * Publish a story. Optional: visibility (PUBLIC/PRIVATE), editPolicy (ONLY_ME/EDITORS/ANYONE_CAN_REQUEST),
@@ -45,6 +74,10 @@ public class BlogController {
         }
 
         Long userId = jwtUtils.getUserIdFromToken(authorizationHeader.substring(7).trim());
+        if (request.getCoverImage() != null && !request.getCoverImage().isBlank() && !images.isOurKey(request.getCoverImage(), userId)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Upload the cover image first"));
+        }
+        if (request.getCoverImage() != null && request.getCoverImage().isBlank()) request.setCoverImage(null);
         try {
             // check every email before saving anything, so a typo doesn't leave a half-shared post
             permissions.checkEmails(request.getEditors());
@@ -54,7 +87,7 @@ public class BlogController {
         }
         Blog blog = service.create(request, userId);
         permissions.grantOnCreate(blog, request.getEditors(), request.getViewers(), request.getAppUrl());
-        return ResponseEntity.ok(blog);
+        return ResponseEntity.ok(withImage(blog));
     }
 
     /**
@@ -72,8 +105,16 @@ public class BlogController {
         if (userId == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "Please log in to edit this story"));
         }
+        String cover = request.coverImage();
+        if (cover != null && !cover.isBlank()) {
+            Blog current = service.findById(id).orElse(null);
+            boolean unchanged = current != null && cover.equals(current.getCoverImage());
+            if (!unchanged && !images.isOurKey(cover, userId)) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Upload the cover image first"));
+            }
+        }
         try {
-            Blog updated = service.edit(id, userId, request.title(), request.content());
+            Blog updated = withImage(service.edit(id, userId, request.title(), request.content(), cover));
             messagingTemplate.convertAndSend("/topic/blog/" + updated.getId(), updated);
             return ResponseEntity.ok(updated);
         } catch (BlogEditException e) {
@@ -86,7 +127,8 @@ public class BlogController {
         }
     }
 
-    public record UpdateBlogRequest(String title, String content) {
+    /** coverImage: null keeps the current image, "" removes it, a key from /images/upload-url sets a new one. */
+    public record UpdateBlogRequest(String title, String content, String coverImage) {
     }
 
     /** A private story answers 404 to anyone who was not given access, so its existence is not revealed. */
@@ -97,7 +139,7 @@ public class BlogController {
         if (blog == null || !permissions.canView(blog, optionalUser(authorizationHeader))) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", "Story not found"));
         }
-        return ResponseEntity.ok(blog);
+        return ResponseEntity.ok(withImage(blog));
     }
 
     /** Deletes the story with its likes, comments and sharing. Only the author can. */
@@ -129,7 +171,9 @@ public class BlogController {
         if (category != null) {
             visible = visible.stream().filter(b -> Blog.categoryOf(b) == category).toList();
         }
-        return ResponseEntity.ok(ranking.mostLikedFirst(visible));
+        List<Blog> ranked = ranking.mostLikedFirst(visible);
+        ranked.forEach(this::withImage);
+        return ResponseEntity.ok(ranked);
     }
 
     /** The categories a story can have, for the frontend's filter. */

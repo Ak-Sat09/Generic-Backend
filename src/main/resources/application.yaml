@@ -233,3 +233,13 @@ cold-email:
     resume: https://drive.google.com/file/d/1582usCbWyhEN1K3Kqb7OpMykxDCl1uxw/view
     linkedin: https://www.linkedin.com/in/anmehla09
     github: https://github.com/Ak-Sat09
+
+# Blog cover images: the browser uploads straight to this private S3 bucket through a 5-minute link signed by the
+# server. AWS permission comes from the EC2 instance's IAM role, or AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY in a
+# systemd drop-in. Set BLOG_IMAGES_BUCKET to empty to turn uploads off.
+blog-images:
+  bucket: ${BLOG_IMAGES_BUCKET:chronicle-blog-images-ak}
+  region: eu-north-1
+  max-bytes: 2097152
+  upload-ttl: 5m
+  view-ttl: 1h

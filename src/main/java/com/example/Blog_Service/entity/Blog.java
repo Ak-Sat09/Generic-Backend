@@ -35,6 +35,13 @@ public class Blog {
     /** What the post is about. Null on older posts means GENERAL. */
     private Category category;
 
+    /** S3 key of the cover image ({@code blogs/<userId>/<uuid>.jpg}), or null. */
+    private String coverImage;
+
+    /** A short-lived link to show the cover image; filled in for responses, not stored. */
+    @org.springframework.data.annotation.Transient
+    private String coverImageUrl;
+
     /** Filled in for the stories list; not stored. */
     @org.springframework.data.annotation.Transient
     private Long likeCount;

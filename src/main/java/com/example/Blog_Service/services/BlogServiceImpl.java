@@ -48,6 +48,14 @@ public class BlogServiceImpl implements BlogService {
      */
     @Override
     public Blog edit(String id, Long userId, String title, String content) {
+        return edit(id, userId, title, content, null);
+    }
+
+    /**
+     * Same as {@link #edit(String, Long, String, String)}, and also sets the cover image: null keeps it,
+     * an empty string removes it, a key replaces it (the caller checks the key is valid).
+     */
+    public Blog edit(String id, Long userId, String title, String content, String coverImage) {
         if (title == null || title.isBlank() || title.trim().length() > 200) {
             throw new BlogEditException(BlogEditException.Reason.INVALID, "Title must be 1 to 200 characters");
         }
@@ -61,6 +69,7 @@ public class BlogServiceImpl implements BlogService {
         }
         blog.setTitle(title.trim());
         blog.setContent(content);
+        if (coverImage != null) blog.setCoverImage(coverImage.isBlank() ? null : coverImage);
         blog.setUpdatedAt(java.time.LocalDateTime.now());
         return repo.save(blog);
     }

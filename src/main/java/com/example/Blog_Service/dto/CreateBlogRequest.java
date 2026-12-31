@@ -22,6 +22,9 @@ public class CreateBlogRequest {
     /** PUBLIC (default) or PRIVATE. */
     private Blog.Visibility visibility;
 
+    /** S3 key returned by POST /blogs/images/upload-url, after the browser uploaded the image. Optional. */
+    private String coverImage;
+
     /** INTERVIEW_EXPERIENCE, BACKEND, CAREER, CLOUD or GENERAL (default). */
     private Blog.Category category;
 

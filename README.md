@@ -223,6 +223,14 @@ sudo systemctl daemon-reload && sudo systemctl restart chronicle-backend
 
 To turn the daily run off without a deploy, add `Environment="JOBSEARCH_ENABLED=false"`.
 
+## Blog cover images (S3)
+
+- **Upload flow:** (1) the logged-in writer calls `POST /blogs/images/upload-url` with `{"contentType":"image/jpeg","size":123456}`; (2) the backend answers `uploadUrl`, `key`, `contentType`, `expiresAt`; (3) the browser `PUT`s the file straight to `uploadUrl` with that `Content-Type` (the file never passes through the server); (4) the blog is created or edited with `coverImage` = `key`.
+- **Rules:** JPG, PNG, WEBP or GIF, at most 2 MB; the link works for 5 minutes, for that one file, size and type. A user can only attach their own upload (`blogs/<userId>/...`).
+- **Showing:** every blog response has `coverImageUrl`, a 1-hour link to the image. The bucket stays private.
+- **Editing:** `PUT /blogs/{id}` takes `coverImage`: leave it out to keep the image, `""` to remove it, a new key to replace it.
+- **Server setup:** bucket `chronicle-blog-images-ak` (eu-north-1, private, CORS for chronicle09.vercel.app and localhost:5173). AWS permission: the EC2 instance's IAM role, or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` in a systemd drop-in. Without permission, the upload link answers 503 and blogs simply have no image link.
+
 ## Blog categories and daily interview posts
 
 - Each blog has a `category`: `INTERVIEW_EXPERIENCE`, `BACKEND`, `CAREER`, `CLOUD` or `GENERAL` (default; older posts count as GENERAL). Send it as `category` when creating a blog.
