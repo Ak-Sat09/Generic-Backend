@@ -53,13 +53,25 @@ public class BlogImages {
 
     /** A link the browser can PUT one image to, for the next few minutes. */
     public UploadLink uploadLink(Long userId, String contentType, long size) {
-        if (!enabled()) throw new ImageException(HttpStatus.SERVICE_UNAVAILABLE, "Image uploads are not set up yet");
+        // 1. Uploads switched off (no bucket in the settings)
+        if (!enabled()) {
+            log.info("Image upload refused for user {}: uploads are off (blog-images.bucket is empty)", userId);
+            throw new ImageException(HttpStatus.SERVICE_UNAVAILABLE, "Image uploads are not set up yet");
+        }
+        // 2. Only images
         String type = contentType == null ? "" : contentType.trim().toLowerCase(Locale.ROOT);
         String ext = TYPES.get(type);
-        if (ext == null) throw new ImageException(HttpStatus.BAD_REQUEST, "Only JPG, PNG, WEBP or GIF images can be uploaded");
+        if (ext == null) {
+            log.info("Image upload refused for user {}: '{}' is not an image (only JPG, PNG, WEBP, GIF)", userId, contentType);
+            throw new ImageException(HttpStatus.BAD_REQUEST, "Only JPG, PNG, WEBP or GIF images can be uploaded");
+        }
+        // 3. Not empty, not too big
         if (size <= 0 || size > properties.maxBytes()) {
+            log.info("Image upload refused for user {}: size {} KB, the limit is {} KB", userId, size / 1024, properties.maxBytes() / 1024);
             throw new ImageException(HttpStatus.BAD_REQUEST, "Image must be at most " + properties.maxBytes() / 1024 + " KB");
         }
+        // 4. A new file name in the user's own folder, then sign the link (done here, no call to S3).
+        //    Type and size are part of the signature, so S3 accepts only this exact file.
         String key = "blogs/" + userId + "/" + UUID.randomUUID() + "." + ext;
         try {
             var signed = presigner().presignPutObject(PutObjectPresignRequest.builder()
@@ -67,11 +79,23 @@ public class BlogImages {
                     .putObjectRequest(PutObjectRequest.builder()
                             .bucket(properties.bucket()).key(key).contentType(type).contentLength(size).build())
                     .build());
+            log.info("Image upload link given to user {}: {} ({} KB, {}), works for {} min",
+                    userId, key, Math.max(1, size / 1024), type, properties.uploadTtl().toMinutes());
             return new UploadLink(signed.url().toString(), key, type, signed.expiration());
         } catch (SdkException e) {
-            log.warn("Could not sign an image upload link: {}", e.getMessage());
+            log.warn("Image upload link FAILED for user {}: {}", userId, reason(e));
             throw new ImageException(HttpStatus.SERVICE_UNAVAILABLE, "Image uploads are not available right now");
         }
+    }
+
+    /** A short, plain reason instead of the AWS SDK's very long message. */
+    static String reason(SdkException e) {
+        String m = String.valueOf(e.getMessage());
+        if (m.contains("Unable to load credentials")) {
+            return "the server has no AWS permission. Attach the IAM role 'chronicle-backend-role' to the EC2 server "
+                    + "(or set AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY).";
+        }
+        return m.length() > 200 ? m.substring(0, 200) + "..." : m;
     }
 
     /** True when the key is one of ours. With {@code userId}, it must also be that user's upload. */
@@ -90,7 +114,8 @@ public class BlogImages {
                     .getObjectRequest(GetObjectRequest.builder().bucket(properties.bucket()).key(key).build())
                     .build()).url().toString();
         } catch (SdkException e) {
-            log.warn("Could not sign an image link: {}", e.getMessage());
+            // The story still loads, just without its image
+            log.warn("Image view link FAILED for {}: {}", key, reason(e));
             return null;
         }
     }

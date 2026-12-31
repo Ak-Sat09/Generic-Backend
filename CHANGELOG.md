@@ -2,6 +2,10 @@
 
 Version notes for the unified backend. The build file keeps `0.0.1-SNAPSHOT` because the deploy and the server use that jar name.
 
+## 1.13.1 (2026-12-31)
+
+- Clear image log lines: "Image upload link given to user 42: blogs/42/....jpg (150 KB, image/jpeg), works for 5 min", the reason when an upload is refused, and a one-line "the server has no AWS permission ..." instead of the long AWS error. Saving a story with a cover image is logged too.
+
 ## 1.13.0 (2026-12-31)
 
 - Blog cover images in S3 (`chronicle-blog-images-ak`). `POST /blogs/images/upload-url` (logged in) gives a 5-minute link; the browser uploads the image straight to S3, so the file never passes through the server. Blogs have `coverImage` (the S3 key) and `coverImageUrl` (a 1-hour link to show it). JPG, PNG, WEBP or GIF, at most 2 MB.

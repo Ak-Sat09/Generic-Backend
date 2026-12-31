@@ -56,6 +56,15 @@ class BlogImagesTest {
     }
 
     @Test
+    void missingAwsPermissionGetsAPlainReason() {
+        var e = software.amazon.awssdk.core.exception.SdkClientException.create(
+                "Unable to load credentials from any of the providers in the chain AwsCredentialsProviderChain(...)");
+        assertThat(BlogImages.reason(e)).contains("no AWS permission").contains("chronicle-backend-role");
+        assertThat(BlogImages.reason(software.amazon.awssdk.core.exception.SdkClientException.create("x".repeat(300))))
+                .hasSize(203);
+    }
+
+    @Test
     void turnedOffWithoutABucket() {
         BlogImages off = new BlogImages(new BlogImageProperties("", null, 0, null, null), PRESIGNER);
         assertThat(off.enabled()).isFalse();

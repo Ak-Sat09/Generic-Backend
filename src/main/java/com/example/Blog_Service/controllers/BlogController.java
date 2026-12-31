@@ -24,6 +24,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class BlogController {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(BlogController.class);
+
     private final BlogServiceImpl service;
     private final JwtUtils jwtUtils;
     private final SimpMessagingTemplate messagingTemplate;
@@ -86,6 +88,9 @@ public class BlogController {
             return ResponseEntity.status(e.getStatus()).body(Map.of("message", e.getMessage()));
         }
         Blog blog = service.create(request, userId);
+        if (blog.getCoverImage() != null) {
+            log.info("Story {} published by user {} with cover image {}", blog.getId(), userId, blog.getCoverImage());
+        }
         permissions.grantOnCreate(blog, request.getEditors(), request.getViewers(), request.getAppUrl());
         return ResponseEntity.ok(withImage(blog));
     }
@@ -115,6 +120,10 @@ public class BlogController {
         }
         try {
             Blog updated = withImage(service.edit(id, userId, request.title(), request.content(), cover));
+            if (cover != null) {
+                log.info("Story {} edited by user {}: cover image {}", id, userId,
+                        cover.isBlank() ? "removed" : "set to " + cover);
+            }
             messagingTemplate.convertAndSend("/topic/blog/" + updated.getId(), updated);
             return ResponseEntity.ok(updated);
         } catch (BlogEditException e) {
